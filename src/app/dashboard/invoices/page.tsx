@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Receipt } from "lucide-react";
 import { api } from "@/lib/api";
+import { downloadBlob } from "@/lib/download";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
 import { useToast } from "@/components/ui/Toast";
@@ -40,19 +41,6 @@ function invoiceError(data: InvoiceData): string | null {
     return "Add at least one line item with a description";
   }
   return null;
-}
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Revoking right after click() can cancel the download in some browsers;
-  // release the blob once the download has had time to start.
-  setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }
 
 const safeFilePart = (s: string) => s.replace(/[^a-zA-Z0-9._-]/g, "_");
