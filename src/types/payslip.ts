@@ -2,9 +2,14 @@
 // the PDF template. One shape covers employees (salary slip) and interns
 // (stipend slip); `payeeType` decides which payee fields apply.
 
-export type PayeeType = "employee" | "intern";
+export const PAYEE_TYPES = ["employee", "intern"] as const;
 
-export const PAYEE_TYPES: PayeeType[] = ["employee", "intern"];
+export type PayeeType = (typeof PAYEE_TYPES)[number];
+
+/** How the net pay reached the payee. */
+export const PAYSLIP_PAYMENT_MODES = ["Bank transfer", "UPI", "Cheque", "Cash"] as const;
+
+export type PayslipPaymentMode = (typeof PAYSLIP_PAYMENT_MODES)[number];
 
 /** One earning or deduction row (e.g. "Basic", 25000). */
 export interface PayslipLine {
@@ -76,8 +81,7 @@ export interface PayslipData {
   earnings: PayslipLine[];
   /** May be empty (an intern's stipend often has none). */
   deductions: PayslipLine[];
-  /** E.g. "Bank transfer". */
-  paymentMode?: string;
+  paymentMode?: PayslipPaymentMode;
   bank?: PayslipBank;
   /** Free text printed at the foot of the slip. */
   notes?: string;

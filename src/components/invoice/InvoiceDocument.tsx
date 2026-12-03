@@ -8,14 +8,11 @@ import {
   formatInvoiceDate,
   amountInWords,
 } from "@/lib/invoice";
-import { styles, COL, LOGO_PATH, MetaRow } from "./pdfBase";
+import { styles, COL, LOGO_PATH, MetaRow, textLines } from "./pdfBase";
 
 export function InvoiceDocument({ data }: { data: InvoiceData }) {
   const totals = computeTotals(data);
-  const addressLines = data.seller.address
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const addressLines = textLines(data.seller.address);
 
   return (
     <Document title={`Invoice ${data.invoiceNumber}`}>

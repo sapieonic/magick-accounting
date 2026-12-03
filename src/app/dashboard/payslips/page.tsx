@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FileText, GraduationCap, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadBlob } from "@/lib/download";
+import { format } from "date-fns";
 import { dateKey, monthKey } from "@/lib/month";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
@@ -26,50 +27,25 @@ import {
   DEDUCTION_SUGGESTIONS,
   DEFAULT_PAYSLIP_LINES,
   EARNING_SUGGESTIONS,
-  PAYEE_DATE_FIELDS,
   PAYEE_FIELDS,
   PAYEE_TYPE_LABELS,
   PAYSLIP_LIMITS,
-  PAYSLIP_PAYMENT_MODES,
   computePayslipTotals,
-  MONTH_NAMES,
   parsePayslip,
+  payeeFieldKind,
   payeeFieldLabel,
+  payeeFieldPlaceholder,
   payslipFilename,
   payslipTitle,
 } from "@/lib/payslip";
-import type { PayeeFieldKey, PayeeType } from "@/types/payslip";
+import { PAYSLIP_PAYMENT_MODES, type PayeeFieldKey, type PayeeType, type PayslipPaymentMode } from "@/types/payslip";
 
 const numClass = cn(inputClass, "num");
-const required = (
-  <span aria-hidden="true" className="text-danger">
-    {" "}
-    *
-  </span>
-);
 
 const TYPE_OPTIONS = [
-  { value: "employee" as const, label: "Employee", icon: UserRound },
-  { value: "intern" as const, label: "Intern", icon: GraduationCap },
+  { value: "employee" as const, label: PAYEE_TYPE_LABELS.employee, icon: UserRound },
+  { value: "intern" as const, label: PAYEE_TYPE_LABELS.intern, icon: GraduationCap },
 ];
-
-const PLACEHOLDERS: Partial<Record<PayeeFieldKey, string | Record<PayeeType, string>>> = {
-  payeeId: { employee: "e.g. MV-014", intern: "e.g. INT-07" },
-  designation: { employee: "e.g. Software engineer", intern: "e.g. Design intern" },
-  department: "e.g. Engineering",
-  institution: "e.g. IIT Hyderabad",
-  location: "e.g. Hyderabad",
-  pan: "ABCDE1234F",
-  uan: "12 digits",
-  pfNumber: "e.g. TS/HYD/0012345/000/0000014",
-  esiNumber: "10 digits",
-};
-const NUMERIC_FIELDS: ReadonlySet<PayeeFieldKey> = new Set<PayeeFieldKey>(["payeeId", "pan", "uan", "pfNumber", "esiNumber"]);
-
-function placeholderFor(key: PayeeFieldKey, type: PayeeType): string | undefined {
-  const p = PLACEHOLDERS[key];
-  return typeof p === "string" || p === undefined ? p : p[type];
-}
 
 const presetRows = (type: PayeeType, kind: "earnings" | "deductions") =>
   DEFAULT_PAYSLIP_LINES[type][kind].map((label) => newPayslipRow(label));
@@ -79,7 +55,10 @@ const isUntouched = (rows: PayslipRow[], preset: string[]) =>
   rows.length === preset.length && rows.every((r, i) => r.label === preset[i] && !r.amount.trim());
 
 /** The pay period's month and year as two selects: `<input type="month">` is a plain text box in Firefox and Safari. */
-const MONTH_OPTIONS = MONTH_NAMES.map((label, i) => ({ value: String(i + 1).padStart(2, "0"), label }));
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
+  value: String(i + 1).padStart(2, "0"),
+  label: format(new Date(2000, i, 1), "MMMM"),
+}));
 
 function yearOptions(selected: number): number[] {
   const now = new Date().getFullYear();
@@ -87,21 +66,8 @@ function yearOptions(selected: number): number[] {
   return years.includes(selected) ? years : [...years, selected].sort((a, b) => a - b);
 }
 
-type PayeeState = Record<PayeeFieldKey | "name", string>;
-const EMPTY_PAYEE: PayeeState = {
-  name: "",
-  payeeId: "",
-  designation: "",
-  department: "",
-  joiningDate: "",
-  endDate: "",
-  institution: "",
-  location: "",
-  pan: "",
-  uan: "",
-  pfNumber: "",
-  esiNumber: "",
-};
+/** Payee fields as typed; a field never typed in reads as blank (see `binder`). */
+type PayeeState = { name: string } & Partial<Record<PayeeFieldKey, string>>;
 
 export default function PayslipsPage() {
   useTitle("Payslips");
@@ -112,16 +78,19 @@ export default function PayslipsPage() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [payeeType, setPayeeType] = useState<PayeeType>("employee");
-  const [slip, setSlip] = useState({
-    payPeriod: monthKey(new Date()),
-    payDate: dateKey(new Date()),
-    workingDays: "",
-    paidDays: "",
-    paymentMode: PAYSLIP_PAYMENT_MODES[0] as string,
-    notes: "",
+  const [slip, setSlip] = useState(() => {
+    const today = new Date();
+    return {
+      payPeriod: monthKey(today),
+      payDate: dateKey(today),
+      workingDays: "",
+      paidDays: "",
+      paymentMode: PAYSLIP_PAYMENT_MODES[0] as PayslipPaymentMode,
+      notes: "",
+    };
   });
   const [company, setCompany] = useState({ name: process.env.NEXT_PUBLIC_APP_NAME || "", address: "" });
-  const [payee, setPayee] = useState<PayeeState>(EMPTY_PAYEE);
+  const [payee, setPayee] = useState<PayeeState>({ name: "" });
   const [bank, setBank] = useState({ bankName: "", accountNumber: "", ifsc: "" });
   const [earnings, setEarnings] = useState<PayslipRow[]>(() => presetRows("employee", "earnings"));
   const [deductions, setDeductions] = useState<PayslipRow[]>(() => presetRows("employee", "deductions"));
@@ -165,7 +134,10 @@ export default function PayslipsPage() {
     }
   };
 
-  const rowHandlers = (set: Dispatch<SetStateAction<PayslipRow[]>>, minRows: number) => ({
+  /** The rows, their fewest-rows rule and their handlers, for one PayslipLinesTable. */
+  const tableProps = (rows: PayslipRow[], set: Dispatch<SetStateAction<PayslipRow[]>>, minRows: number) => ({
+    rows,
+    minRows,
     onChange: (i: number, patch: Partial<PayslipRow>) =>
       set((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r))),
     onAdd: () => set((prev) => [...prev, newPayslipRow()]),
@@ -177,30 +149,23 @@ export default function PayslipsPage() {
     [earnings, deductions]
   );
 
-  const buildPayload = () => {
-    const toLines = (rows: PayslipRow[]) => rows.map((r) => ({ label: r.label, amount: r.amount }));
-    const byBank = slip.paymentMode === BANK_TRANSFER;
-    return {
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    // The parser keeps only the fields that apply (payee fields for this type, bank details for a
+    // bank transfer) and the server runs it again; checking here gives the same message without a round trip.
+    const data = parsePayslip({
       payeeType,
       payPeriod: slip.payPeriod,
       payDate: slip.payDate,
       company,
-      payee: Object.fromEntries(
-        (["name", ...PAYEE_FIELDS[payeeType]] as const).map((key) => [key, payee[key]])
-      ),
+      payee,
       attendance: { workingDays: slip.workingDays, paidDays: slip.paidDays },
-      earnings: toLines(earnings),
-      deductions: toLines(deductions),
+      earnings,
+      deductions,
       paymentMode: slip.paymentMode,
-      bank: byBank ? bank : undefined,
+      bank,
       notes: slip.notes,
-    };
-  };
-
-  const handleGenerate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    // The server runs the same parser; checking here gives the same message without a round trip.
-    const data = parsePayslip(buildPayload());
+    });
     if (typeof data === "string") return toast(data, "error");
 
     setGenerating(true);
@@ -249,7 +214,7 @@ export default function PayslipsPage() {
               className="self-start"
             />
             <FieldGrid min={150}>
-              <Field label={<>Month{required}</>}>
+              <Field label="Month" required>
                 <select
                   value={periodMonth}
                   onChange={(e) => setPeriod(periodYear, e.target.value)}
@@ -262,7 +227,7 @@ export default function PayslipsPage() {
                   ))}
                 </select>
               </Field>
-              <Field label={<>Year{required}</>}>
+              <Field label="Year" required>
                 <select
                   value={periodYear}
                   onChange={(e) => setPeriod(e.target.value, periodMonth)}
@@ -275,7 +240,7 @@ export default function PayslipsPage() {
                   ))}
                 </select>
               </Field>
-              <Field label={<>Pay date{required}</>}>
+              <Field label="Pay date" required>
                 <input type="date" required {...bindSlip("payDate")} className={numClass} />
               </Field>
               <Field label="Working days" optional>
@@ -305,7 +270,7 @@ export default function PayslipsPage() {
 
           <FormSection title={typeLabel} description={`Only the filled-in details are printed on the ${title.toLowerCase()}.`}>
             <FieldGrid>
-              <Field label={<>{typeLabel} name{required}</>}>
+              <Field label={`${typeLabel} name`} required>
                 <input
                   type="text"
                   required
@@ -315,17 +280,20 @@ export default function PayslipsPage() {
                   className={inputClass}
                 />
               </Field>
-              {PAYEE_FIELDS[payeeType].map((key) => (
-                <Field key={key} label={payeeFieldLabel(key, payeeType)}>
-                  <input
-                    type={PAYEE_DATE_FIELDS.has(key) ? "date" : "text"}
-                    maxLength={PAYEE_DATE_FIELDS.has(key) ? undefined : PAYSLIP_LIMITS.text}
-                    {...bindPayee(key)}
-                    placeholder={placeholderFor(key, payeeType)}
-                    className={PAYEE_DATE_FIELDS.has(key) || NUMERIC_FIELDS.has(key) ? numClass : inputClass}
-                  />
-                </Field>
-              ))}
+              {PAYEE_FIELDS[payeeType].map((key) => {
+                const kind = payeeFieldKind(key);
+                return (
+                  <Field key={key} label={payeeFieldLabel(key, payeeType)}>
+                    <input
+                      type={kind === "date" ? "date" : "text"}
+                      maxLength={kind === "date" ? undefined : PAYSLIP_LIMITS.text}
+                      {...bindPayee(key)}
+                      placeholder={payeeFieldPlaceholder(key, payeeType)}
+                      className={kind === "text" ? inputClass : numClass}
+                    />
+                  </Field>
+                );
+              })}
             </FieldGrid>
           </FormSection>
 
@@ -337,20 +305,19 @@ export default function PayslipsPage() {
             >
               <PayslipLinesTable
                 noun="Earning"
-                rows={earnings}
                 suggestions={EARNING_SUGGESTIONS}
-                minRows={1}
                 totalLabel="Gross earnings"
-                {...rowHandlers(setEarnings, 1)}
+                total={totals.grossEarnings}
+                {...tableProps(earnings, setEarnings, 1)}
               />
             </FormSection>
             <FormSection title="Deductions" description="Withheld from the earnings, e.g. PF, professional tax, TDS." flush>
               <PayslipLinesTable
                 noun="Deduction"
-                rows={deductions}
                 suggestions={DEDUCTION_SUGGESTIONS}
                 totalLabel="Total deductions"
-                {...rowHandlers(setDeductions, 0)}
+                total={totals.totalDeductions}
+                {...tableProps(deductions, setDeductions, 0)}
               />
             </FormSection>
           </SectionRow>
@@ -400,10 +367,10 @@ export default function PayslipsPage() {
                 </>
               }
             >
-              <Field label={<>Company name{required}</>}>
+              <Field label="Company name" required>
                 <input type="text" required maxLength={PAYSLIP_LIMITS.text} {...bindCompany("name")} className={inputClass} />
               </Field>
-              <Field label="Address" hint={`One line per row, up to ${PAYSLIP_LIMITS.addressLines} lines.`}>
+              <Field label="Address" hint="One line per row.">
                 <textarea
                   rows={3}
                   maxLength={PAYSLIP_LIMITS.address}
@@ -418,7 +385,7 @@ export default function PayslipsPage() {
             <Field
               label="Notes"
               optional
-              hint={`Printed at the foot of the slip, e.g. arrears or a loss-of-pay reason. Up to ${PAYSLIP_LIMITS.notesLines} lines.`}
+              hint="Printed at the foot of the slip, e.g. arrears or a loss-of-pay reason."
             >
               <textarea
                 rows={2}

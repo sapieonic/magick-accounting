@@ -8,16 +8,13 @@ import {
   formatInvoiceDate,
   amountInWords,
 } from "@/lib/invoice";
-import { styles, COL, LOGO_PATH, MetaRow } from "./pdfBase";
+import { styles, COL, LOGO_PATH, MetaRow, textLines } from "./pdfBase";
 
 export function ReceiptDocument({ data }: { data: ReceiptData }) {
   const totals = computeTotals(data);
   const received = Math.max(0, Number(data.payment.amountReceived) || 0);
   const balanceDue = Math.max(0, totals.total - received);
-  const addressLines = data.seller.address
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const addressLines = textLines(data.seller.address);
 
   return (
     <Document title={`Payment Receipt ${data.receiptNumber}`}>

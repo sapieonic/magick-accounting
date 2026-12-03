@@ -3,11 +3,9 @@ import {
   DEFAULT_PAYSLIP_LINES,
   PAYEE_FIELDS,
   computePayslipTotals,
-  daysInPayPeriod,
   formatDays,
-  formatPayPeriod,
-  isCalendarDate,
   lossOfPayDays,
+  payeeFieldKind,
   parsePayslip,
   payeeFieldLabel,
   payslipFilename,
@@ -196,33 +194,23 @@ describe("parsePayslip", () => {
     expect(parsed({ notes: { text: "hi" } }).notes).toBeUndefined();
   });
 
-  it("limits text lengths and line counts", () => {
+  it("limits text lengths", () => {
     const long = "x".repeat(121);
     expect(parsePayslip(body({ payee: { name: long } }))).toBe("Employee name can be at most 120 characters");
     expect(parsePayslip(body({ payee: { name: "A", designation: long } }))).toBe(
       "Designation can be at most 120 characters"
     );
     expect(parsePayslip(body({ company: { name: long } }))).toBe("Company name can be at most 120 characters");
-    expect(parsePayslip(body({ company: { name: "Co", address: "a\nb\nc\nd\ne\nf\ng" } }))).toBe(
-      "Company address can have at most 6 lines"
-    );
     expect(parsePayslip(body({ earnings: [{ label: "x".repeat(81), amount: 1 }] }))).toBe(
       "Earning names can be at most 80 characters"
     );
     expect(parsePayslip(body({ notes: "x".repeat(501) }))).toBe("Notes can be at most 500 characters");
-    expect(parsePayslip(body({ notes: Array.from({ length: 21 }, () => "n").join("\n") }))).toBe(
-      "Notes can have at most 20 lines"
-    );
     expect(parsePayslip(body({ paymentMode: "Bank transfer", bank: { bankName: long } }))).toBe(
       "Bank can be at most 120 characters"
     );
   });
 
   it("checks dates are real calendar days", () => {
-    expect(isCalendarDate("2026-02-28")).toBe(true);
-    expect(isCalendarDate("2028-02-29")).toBe(true);
-    expect(isCalendarDate("2026-02-31")).toBe(false);
-    expect(isCalendarDate("2026-13-01")).toBe(false);
     expect(parsePayslip(body({ payDate: "2026-02-31" }))).toBe("A valid pay date is required");
     expect(parsePayslip(body({ payee: { name: "A", joiningDate: "2024-04-31" } }))).toBe(
       "Date of joining is not a valid date"
@@ -260,6 +248,8 @@ describe("labels and formatting", () => {
     expect(payeeFieldLabel("pan", "intern")).toBe("PAN");
     expect(payslipTitle("employee")).toBe("Payslip");
     expect(payslipTitle("intern")).toBe("Stipend slip");
+    expect(payeeFieldKind("joiningDate")).toBe("date");
+    expect(payeeFieldKind("uan")).toBe("code");
   });
 
   it("only offers statutory IDs to employees and internship fields to interns", () => {
@@ -270,10 +260,7 @@ describe("labels and formatting", () => {
     expect(DEFAULT_PAYSLIP_LINES.intern).toEqual({ earnings: ["Stipend"], deductions: [] });
   });
 
-  it("formats periods and days", () => {
-    expect(formatPayPeriod("2026-11")).toBe("November 2026");
-    expect(formatPayPeriod("bad")).toBe("bad");
-    expect(daysInPayPeriod("2028-02")).toBe(29);
+  it("formats days", () => {
     expect(formatDays(21.5)).toBe("21.5");
     expect(lossOfPayDays({ workingDays: 22, paidDays: 22 })).toBe(0);
     expect(formatDays(22)).toBe("22");

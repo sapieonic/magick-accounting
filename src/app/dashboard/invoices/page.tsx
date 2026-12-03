@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FileText, Receipt } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadBlob } from "@/lib/download";
+import { dateKey } from "@/lib/month";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
 import { useToast } from "@/components/ui/Toast";
@@ -36,12 +37,6 @@ function invoiceError(data: InvoiceData): string | null {
 
 const safeFilePart = (s: string) => s.replace(/[^a-zA-Z0-9._-]/g, "_");
 const numClass = cn(inputClass, "num");
-const required = (
-  <span aria-hidden="true" className="text-danger">
-    {" "}
-    *
-  </span>
-);
 
 export default function InvoicesPage() {
   useTitle("Invoices");
@@ -55,7 +50,7 @@ export default function InvoicesPage() {
 
   const [form, setForm] = useState({
     invoiceNumber: String(Date.now()),
-    invoiceDate: new Date().toISOString().split("T")[0],
+    invoiceDate: dateKey(new Date()),
     dueDate: "",
     terms: "Custom",
     hsnSac: "",
@@ -84,7 +79,7 @@ export default function InvoicesPage() {
     receiptNumber: `RCPT-${Date.now()}`,
     method: PAYMENT_METHODS[0] as string,
     reference: "",
-    paidOn: new Date().toISOString().split("T")[0],
+    paidOn: dateKey(new Date()),
     amountReceived: "",
   });
 
@@ -253,10 +248,10 @@ export default function InvoicesPage() {
         >
           <FormSection title="Invoice details">
             <FieldGrid>
-              <Field label={<>Invoice number{required}</>}>
+              <Field label="Invoice number" required>
                 <input type="text" required {...bindForm("invoiceNumber")} className={numClass} />
               </Field>
-              <Field label={<>Invoice date{required}</>}>
+              <Field label="Invoice date" required>
                 <input type="date" required {...bindForm("invoiceDate")} className={numClass} />
               </Field>
               <Field label="Due date">
@@ -281,7 +276,7 @@ export default function InvoicesPage() {
 
           <SectionRow>
             <FormSection title="From" description="Your company, as printed on the invoice.">
-              <Field label={<>Name{required}</>}>
+              <Field label="Name" required>
                 <input type="text" required {...bindSeller("name")} className={inputClass} />
               </Field>
               <FieldGrid min={180}>
@@ -302,7 +297,7 @@ export default function InvoicesPage() {
               </Field>
             </FormSection>
             <FormSection title="Bill to" description="The customer you are invoicing.">
-              <Field label={<>Name{required}</>}>
+              <Field label="Name" required>
                 <input
                   type="text"
                   required

@@ -1,18 +1,19 @@
 import { Document, Page, View, Text, Image, StyleSheet } from "@react-pdf/renderer";
+import type { ReactNode } from "react";
 import type { PayslipData, PayslipLine } from "@/types/payslip";
 import { amountInWords, formatAmount, formatInvoiceDate, formatRupees } from "@/lib/invoice";
 import {
-  PAYEE_DATE_FIELDS,
   PAYEE_FIELDS,
   PAYEE_TYPE_LABELS,
   computePayslipTotals,
   formatDays,
-  formatPayPeriod,
   lossOfPayDays,
+  payeeFieldKind,
   payeeFieldLabel,
   payslipTitle,
 } from "@/lib/payslip";
-import { styles, LOGO_PATH, MetaRow, MUTED, LINE, HEADER_BG } from "@/components/invoice/pdfBase";
+import { formatMonthKey } from "@/lib/month";
+import { styles, LOGO_PATH, MetaRow, MUTED, LINE, HEADER_BG, textLines } from "@/components/invoice/pdfBase";
 
 // Earnings and deductions sit side by side: 2 × 257 + 11 gap = 525, the
 // A4 width minus the page's horizontal padding.
@@ -29,7 +30,6 @@ const local = StyleSheet.create({
   splitHead: { flexDirection: "row", marginTop: 22 },
   splitRow: { flexDirection: "row" },
   cell: {
-    width: HALF,
     flexDirection: "row",
     paddingVertical: 7,
     paddingHorizontal: 6,
@@ -39,13 +39,7 @@ const local = StyleSheet.create({
   cellLabel: { flex: 1, fontSize: 8.5, paddingRight: 8 },
   cellAmount: { width: AMOUNT_W, fontSize: 8.5, textAlign: "right" },
   emptyNote: { flex: 1, fontSize: 8.5, color: MUTED, fontStyle: "italic" },
-  totalCell: {
-    width: HALF,
-    flexDirection: "row",
-    paddingVertical: 7,
-    paddingHorizontal: 6,
-    backgroundColor: "#f1f2f4",
-  },
+  totalCell: styles.balanceRow,
   totalLabel: { flex: 1, fontWeight: 700 },
   totalAmount: { width: AMOUNT_W, textAlign: "right", fontWeight: 700 },
 
@@ -67,11 +61,39 @@ const local = StyleSheet.create({
   notesLine: { fontSize: 8.5, color: MUTED, marginTop: 2, lineHeight: 1.4 },
 });
 
-function SplitCell({ line, gap }: { line?: PayslipLine; gap?: boolean }) {
+/** One row of the two columns: earnings on the left, deductions on the right. */
+function Halves({ children: [left, right], wrap }: { children: [ReactNode, ReactNode]; wrap?: boolean }) {
   return (
-    <View style={[local.cell, gap ? { marginLeft: GAP } : {}]}>
+    <View style={local.splitRow} wrap={wrap}>
+      <View style={{ width: HALF }}>{left}</View>
+      <View style={{ width: HALF, marginLeft: GAP }}>{right}</View>
+    </View>
+  );
+}
+
+function SplitCell({ line }: { line?: PayslipLine }) {
+  return (
+    <View style={local.cell}>
       <Text style={local.cellLabel}>{line?.label ?? " "}</Text>
       <Text style={local.cellAmount}>{line ? formatAmount(line.amount) : " "}</Text>
+    </View>
+  );
+}
+
+function TotalCell({ label, amount }: { label: string; amount: number }) {
+  return (
+    <View style={local.totalCell}>
+      <Text style={local.totalLabel}>{label}</Text>
+      <Text style={local.totalAmount}>{formatAmount(amount)}</Text>
+    </View>
+  );
+}
+
+function HeadCell({ label }: { label: string }) {
+  return (
+    <View style={styles.tHead}>
+      <Text style={[styles.th, { flex: 1 }]}>{label}</Text>
+      <Text style={[styles.th, { width: AMOUNT_W, textAlign: "right" }]}>Amount</Text>
     </View>
   );
 }
@@ -79,11 +101,8 @@ function SplitCell({ line, gap }: { line?: PayslipLine; gap?: boolean }) {
 export function PayslipDocument({ data }: { data: PayslipData }) {
   const totals = computePayslipTotals(data);
   const title = payslipTitle(data.payeeType);
-  const period = formatPayPeriod(data.payPeriod);
-  const addressLines = data.company.address
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const period = formatMonthKey(data.payPeriod);
+  const addressLines = textLines(data.company.address);
   const details = PAYEE_FIELDS[data.payeeType]
     .map((key) => {
       const value = data.payee[key];
@@ -91,16 +110,13 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
       return {
         key,
         label: payeeFieldLabel(key, data.payeeType),
-        value: PAYEE_DATE_FIELDS.has(key) ? formatInvoiceDate(value) : value,
+        value: payeeFieldKind(key) === "date" ? formatInvoiceDate(value) : value,
       };
     })
     .filter((d): d is NonNullable<typeof d> => d !== null);
   const rowCount = Math.max(data.earnings.length, data.deductions.length, 1);
   const bank = data.bank;
-  const notesLines = (data.notes ?? "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
+  const notesLines = textLines(data.notes);
 
   return (
     <Document title={`${title} ${data.payee.name} ${period}`}>
@@ -153,41 +169,31 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
 
         {/* Earnings | Deductions */}
         <View style={local.splitHead}>
-          <View style={[styles.tHead, { width: HALF }]}>
-            <Text style={[styles.th, { flex: 1 }]}>Earnings</Text>
-            <Text style={[styles.th, { width: AMOUNT_W, textAlign: "right" }]}>Amount</Text>
-          </View>
-          <View style={[styles.tHead, { width: HALF, marginLeft: GAP }]}>
-            <Text style={[styles.th, { flex: 1 }]}>Deductions</Text>
-            <Text style={[styles.th, { width: AMOUNT_W, textAlign: "right" }]}>Amount</Text>
-          </View>
+          <Halves>
+            <HeadCell label="Earnings" />
+            <HeadCell label="Deductions" />
+          </Halves>
         </View>
         {Array.from({ length: rowCount }, (_, i) => (
-          <View key={i} style={local.splitRow} wrap={false}>
+          <Halves key={i} wrap={false}>
             <SplitCell line={data.earnings[i]} />
             {i === 0 && data.deductions.length === 0 ? (
-              <View style={[local.cell, { marginLeft: GAP }]}>
+              <View style={local.cell}>
                 <Text style={local.emptyNote}>No deductions</Text>
               </View>
             ) : (
-              <SplitCell line={data.deductions[i]} gap />
+              <SplitCell line={data.deductions[i]} />
             )}
-          </View>
+          </Halves>
         ))}
 
-        {/* Totals, net pay and payment details stay on one page. Every part of
-            this block is capped by the parser, so it always fits on one. */}
+        {/* Totals, net pay and payment details stay on one page. Their text is
+            length-capped by the parser, so the block always fits on one. */}
         <View wrap={false}>
-          <View style={local.splitRow}>
-            <View style={local.totalCell}>
-              <Text style={local.totalLabel}>Gross earnings</Text>
-              <Text style={local.totalAmount}>{formatAmount(totals.grossEarnings)}</Text>
-            </View>
-            <View style={[local.totalCell, { marginLeft: GAP }]}>
-              <Text style={local.totalLabel}>Total deductions</Text>
-              <Text style={local.totalAmount}>{formatAmount(totals.totalDeductions)}</Text>
-            </View>
-          </View>
+          <Halves>
+            <TotalCell label="Gross earnings" amount={totals.grossEarnings} />
+            <TotalCell label="Total deductions" amount={totals.totalDeductions} />
+          </Halves>
 
           <View style={local.net}>
             <Text style={local.netLabel}>Net pay</Text>

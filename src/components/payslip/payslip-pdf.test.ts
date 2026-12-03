@@ -1,16 +1,10 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { renderToBuffer } from "@react-pdf/renderer";
-import * as mupdf from "mupdf";
 import { PayslipDocument } from "./PayslipDocument";
 import { parsePayslip } from "@/lib/payslip";
 import type { PayslipData } from "@/types/payslip";
-
-interface Line {
-  text: string;
-  y0: number;
-  y1: number;
-}
+import { assertFooterClearsContent, pageOf, readPdfPages, type PdfLine } from "@/test/pdf";
 
 function slip(overrides: Record<string, unknown> = {}): PayslipData {
   const data = parsePayslip({
@@ -45,37 +39,13 @@ function slip(overrides: Record<string, unknown> = {}): PayslipData {
   return data;
 }
 
-async function readPages(data: PayslipData): Promise<Line[][]> {
-  const pdf = await renderToBuffer(createElement(PayslipDocument, { data }) as Parameters<typeof renderToBuffer>[0]);
-  const doc = mupdf.Document.openDocument(new Uint8Array(pdf), "application/pdf");
-  const pages: Line[][] = [];
-  for (let i = 0; i < doc.countPages(); i += 1) {
-    const structured = JSON.parse(doc.loadPage(i).toStructuredText("preserve-whitespace").asJSON()) as {
-      blocks?: { lines?: { bbox: { y: number; h: number }; text?: string }[] }[];
-    };
-    const lines: Line[] = [];
-    for (const block of structured.blocks ?? []) {
-      for (const line of block.lines ?? []) {
-        const text = (line.text ?? "").replace(/\s+/g, " ").trim();
-        if (text) lines.push({ text, y0: line.bbox.y, y1: line.bbox.y + line.bbox.h });
-      }
-    }
-    pages.push(lines);
-  }
-  return pages;
+async function readPages(data: PayslipData): Promise<PdfLine[][]> {
+  return readPdfPages(await renderToBuffer(createElement(PayslipDocument, { data }) as Parameters<typeof renderToBuffer>[0]));
 }
 
-const allText = (pages: Line[][]) => pages.flat().map((l) => l.text).join("\n");
-const pageOf = (pages: Line[][], needle: string) => pages.findIndex((lines) => lines.some((l) => l.text.includes(needle)));
-
-function assertFooterClearsContent(pages: Line[][]) {
-  for (const lines of pages) {
-    const footer = lines.find((l) => l.text.includes("computer-generated"));
-    expect(footer).toBeTruthy();
-    const contentBottom = Math.max(...lines.filter((l) => l !== footer).map((l) => l.y1));
-    expect(contentBottom).toBeLessThanOrEqual(footer!.y0 - 20);
-  }
-}
+const allText = (pages: PdfLine[][]) => pages.flat().map((l) => l.text).join("\n");
+const many = (prefix: string, n: number) =>
+  Array.from({ length: n }, (_, i) => ({ label: `${prefix} ${i + 1}`, amount: 100 }));
 
 describe("payslip PDF", () => {
   it("prints an employee payslip on one page with its totals and details", async () => {
@@ -123,22 +93,12 @@ describe("payslip PDF", () => {
     expect(text).not.toContain("Notes");
   });
 
-  it("keeps totals, net pay and payment details together when rows spill onto a second page", async () => {
-    const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${prefix} ${i + 1}`, amount: 100 }));
-    const pages = await readPages(slip({ earnings: many("Allowance", 30), deductions: many("Recovery", 30) }));
-    expect(pages.length).toBeGreaterThan(1);
-    assertFooterClearsContent(pages);
-    const totalsPage = pageOf(pages, "Gross earnings");
-    expect(pageOf(pages, "Net pay in words")).toBe(totalsPage);
-    expect(pageOf(pages, "Payment details")).toBe(totalsPage);
-  });
-
-  it("lets the longest allowed notes run onto the next page without squashing the slip", async () => {
+  it("spills the most rows and longest notes onto a second page, keeping the totals block whole", async () => {
     // Before notes left the no-wrap block, ~45 short lines collapsed the whole page.
-    const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${prefix} ${i + 1}`, amount: 100 }));
     const notes = Array.from({ length: 20 }, (_, i) => `Note line ${i + 1}: ${"x".repeat(8)}`).join("\n");
     expect(notes.length).toBeLessThanOrEqual(500);
     const pages = await readPages(slip({ earnings: many("Allowance", 30), deductions: many("Recovery", 30), notes }));
+    expect(pages.length).toBeGreaterThan(1);
     assertFooterClearsContent(pages);
     const first = pages[0];
     // The header still stands apart: title above the period, logo-side company name below both.
@@ -146,7 +106,9 @@ describe("payslip PDF", () => {
     expect(y("For November 2026")).toBeGreaterThan(y("PAYSLIP") + 10);
     expect(y("MagickVoice LLP")).toBeGreaterThan(y("For November 2026") + 20);
     expect(allText(pages)).toContain("Note line 20");
-    expect(pageOf(pages, "Net pay in words")).toBe(pageOf(pages, "Gross earnings"));
+    const totalsPage = pageOf(pages, "Gross earnings");
+    expect(pageOf(pages, "Net pay in words")).toBe(totalsPage);
+    expect(pageOf(pages, "Payment details")).toBe(totalsPage);
   });
 
   it("wraps the longest allowed names inside their columns", async () => {

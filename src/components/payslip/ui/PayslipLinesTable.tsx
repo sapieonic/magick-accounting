@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { inputClass, panelPadX } from "@/components/ui/styles";
 import Money from "@/components/ui/Money";
 import { formatRupees } from "@/lib/invoice";
-import { MAX_PAYSLIP_AMOUNT, MAX_PAYSLIP_LINES, PAYSLIP_LIMITS, sumPayslipAmounts } from "@/lib/payslip";
+import { MAX_PAYSLIP_AMOUNT, MAX_PAYSLIP_LINES, PAYSLIP_LIMITS } from "@/lib/payslip";
 
 export interface PayslipRow {
   /** Stable React key, so removing a row doesn't shift state onto its neighbour. */
@@ -24,11 +24,6 @@ export function rowsToLines(rows: PayslipRow[]) {
   return rows.map((r) => ({ label: r.label.trim(), amount: parseFloat(r.amount) || 0 }));
 }
 
-/** Sum of the rows' amounts, rounded as the payslip rounds them. */
-export function rowsTotal(rows: PayslipRow[]): number {
-  return sumPayslipAmounts(rowsToLines(rows).map((l) => l.amount));
-}
-
 interface PayslipLinesTableProps {
   /** "Earning" / "Deduction": names the rows for assistive tech and the add button. */
   noun: string;
@@ -39,6 +34,8 @@ interface PayslipLinesTableProps {
   minRows?: number;
   /** Label of the total line, e.g. "Gross earnings". */
   totalLabel: string;
+  /** The rows' total, as the page's summary computes it. */
+  total: number;
   onChange: (index: number, patch: Partial<PayslipRow>) => void;
   onAdd: () => void;
   onRemove: (index: number) => void;
@@ -62,6 +59,7 @@ export default function PayslipLinesTable({
   suggestions,
   minRows = 0,
   totalLabel,
+  total,
   onChange,
   onAdd,
   onRemove,
@@ -148,7 +146,7 @@ export default function PayslipLinesTable({
         </Button>
         <p className="flex items-baseline gap-3 text-sm">
           <span className="text-ink-3">{totalLabel}</span>
-          <Money value={formatRupees(rowsTotal(rows))} className="font-medium text-ink" />
+          <Money value={formatRupees(total)} className="font-medium text-ink" />
         </p>
       </div>
     </div>

@@ -4,6 +4,7 @@ import Currency from "@/models/Currency";
 import { callDatabricksClaude, parseJsonResponse, type ContentBlock } from "@/lib/databricks";
 import { renderPdfFirstPageToPng } from "@/lib/pdf";
 import { isTravelType, TRAVEL_TYPES, type TravelType } from "@/lib/trip";
+import { isIsoDate } from "@/lib/month";
 
 // Shared AI extraction used by the web auto-fill (/api/expenses/extract) and
 // the Telegram bot.
@@ -69,12 +70,6 @@ Return ONLY a JSON object (no markdown, no commentary) with exactly these keys:
 If a value cannot be determined, use null (except "date"). Never invent values.`;
 }
 
-/** A real calendar date as YYYY-MM-DD (rejects e.g. 2026-02-31 or 2026-13-45). */
-export function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
 
 function toNumber(value: unknown): number {
   return typeof value === "number" ? value : parseFloat(String(value ?? ""));

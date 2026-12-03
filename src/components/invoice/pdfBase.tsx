@@ -168,3 +168,11 @@ export function MetaRow({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
+
+/** Multi-line free text (an address, notes) as its trimmed, non-blank lines. */
+export function textLines(text: string | undefined): string[] {
+  return (text ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+}

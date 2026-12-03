@@ -63,7 +63,7 @@ import {
   useFocusAfterReview,
 } from "@/components/expenses/review-status";
 import { expenseEditHref } from "@/components/expenses/ledger/format";
-import { MONTH_KEY, monthFromKey, monthKey } from "@/lib/month";
+import { MONTH_KEY, formatMonthKey, monthFromKey, monthKey } from "@/lib/month";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TripCluster, { buildExpenseListItems, pageItemKey, tripItemKey } from "@/components/trips/TripCluster";
 import type { ExpenseListItem } from "@/types/expense";
@@ -174,7 +174,7 @@ function getDatePresetOptions(selected = ""): { value: string; label: string }[]
   return [
     { value: "", label: "All time" },
     // "YYYY-MM" keys sort chronologically as strings.
-    ...[...months].sort().reverse().map((key) => ({ value: key, label: format(monthFromKey(key), "MMMM yyyy") })),
+    ...[...months].sort().reverse().map((key) => ({ value: key, label: formatMonthKey(key) })),
     { value: CUSTOM_DATE_PRESET, label: "Custom range" },
   ];
 }

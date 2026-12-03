@@ -21,6 +21,8 @@ interface FieldProps {
   aside?: ReactNode;
   /** Appends a visually quiet "optional". */
   optional?: boolean;
+  /** Appends a red asterisk, hidden from assistive tech (the control's `required` says it). */
+  required?: boolean;
   /** Id of the labelled control inside a compound child (chips + input).
    * The child is then left untouched; describe the control with
    * `${htmlFor}-hint` / `${htmlFor}-error`. */
@@ -39,6 +41,7 @@ export default function Field({
   icon: Icon,
   aside,
   optional,
+  required,
   htmlFor,
   className,
 }: FieldProps) {
@@ -66,6 +69,12 @@ export default function Field({
           <span>
             {label}
             {optional && <span className="font-normal">, optional</span>}
+            {required && (
+              <span aria-hidden="true" className="text-danger">
+                {" "}
+                *
+              </span>
+            )}
           </span>
         </label>
         {/* The marker keeps to one line, so labels in a FieldGrid row stay level. */}

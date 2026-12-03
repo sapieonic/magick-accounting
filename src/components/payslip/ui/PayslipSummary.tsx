@@ -3,7 +3,8 @@ import Panel from "@/components/ui/Panel";
 import { cn } from "@/components/ui/cn";
 import { withPaise } from "@/components/ui/Money";
 import { amountInWords, formatInvoiceDate, formatRupees } from "@/lib/invoice";
-import { PAYEE_TYPE_LABELS, formatPayPeriod } from "@/lib/payslip";
+import { PAYEE_TYPE_LABELS } from "@/lib/payslip";
+import { formatMonthKey } from "@/lib/month";
 import type { PayeeType, PayslipTotals } from "@/types/payslip";
 
 interface PayslipSummaryProps {
@@ -53,7 +54,7 @@ export default function PayslipSummary({
         </div>
         <div className="min-w-0">
           <dt className="cap text-ink-3">Period</dt>
-          <dd className="mt-0.5 text-ink">{payPeriod ? formatPayPeriod(payPeriod) : "—"}</dd>
+          <dd className="mt-0.5 text-ink">{payPeriod ? formatMonthKey(payPeriod) : "—"}</dd>
         </div>
         <div className="min-w-0">
           <dt className="cap text-ink-3">Paid on</dt>

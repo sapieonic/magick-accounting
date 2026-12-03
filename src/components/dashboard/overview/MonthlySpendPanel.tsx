@@ -6,7 +6,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import { cn } from "@/components/ui/cn";
 import { focusRing, transition } from "@/components/ui/styles";
 import { formatBaseCurrency } from "@/lib/currency";
-import { monthFromKey } from "@/lib/month";
+import { formatMonthKey, monthFromKey } from "@/lib/month";
 import { formatCompactBase, plural } from "./format";
 import type { MonthPoint } from "./types";
 
@@ -38,7 +38,7 @@ export default function MonthlySpendPanel({ data }: { data: MonthPoint[] }) {
             {data.map((m, i) => {
               const isPeak = i === peakIndex;
               const isCurrent = i === currentIndex;
-              const name = `${format(monthFromKey(m.key), "MMMM yyyy")}${isCurrent ? " to date" : ""}`;
+              const name = `${formatMonthKey(m.key)}${isCurrent ? " to date" : ""}`;
               const label = `${name}: ${formatBaseCurrency(m.total)}, ${plural(m.count, "expense")}`;
               return (
                 <li key={m.key} className="flex min-w-0">
