@@ -72,6 +72,48 @@ describe("PayslipsPage", () => {
     expect(screen.getByRole("button", { name: "Generate stipend slip" })).toBeInTheDocument();
   });
 
+  it("keeps rows whose names were edited when the type changes", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "Add earning" }));
+    await user.type(screen.getByLabelText("Earning 4 name"), "Bonus");
+    await user.click(screen.getByRole("button", { name: "Intern" }));
+    expect(screen.getByDisplayValue("Basic")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Bonus")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Stipend")).not.toBeInTheDocument();
+  });
+
+  it("names the payee and company fields apart", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    expect(screen.getByRole("textbox", { name: "Employee name" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Company name" })).toHaveValue("MagickVoice LLP");
+    await user.click(screen.getByRole("button", { name: "Intern" }));
+    expect(screen.getByRole("textbox", { name: "Intern name" })).toBeInTheDocument();
+  });
+
+  it("picks the pay period with month and year selects", async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.postBlob).mockResolvedValue(new Blob(["pdf"]));
+    await renderPage();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Month" }), "March");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Year" }), String(new Date().getFullYear() - 1));
+    expect(screen.getByText(`March ${new Date().getFullYear() - 1}`)).toBeInTheDocument();
+
+    await user.type(screen.getByPlaceholderText("e.g. Priya Sharma"), "Priya");
+    await user.type(screen.getByLabelText("Earning 1 amount in rupees"), "1000");
+    await user.click(screen.getByRole("button", { name: "Generate payslip" }));
+    await waitFor(() => expect(api.postBlob).toHaveBeenCalled());
+    expect(vi.mocked(api.postBlob).mock.calls[0][1]).toMatchObject({ payPeriod: `${new Date().getFullYear() - 1}-03` });
+  });
+
+  it("shows no deductions as ₹0.00, not a negative zero", async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "Intern" }));
+    expect(screen.queryByText(byAmount("-₹0.00"))).not.toBeInTheDocument();
+  });
+
   it("keeps entered amounts when the type changes", async () => {
     const user = userEvent.setup();
     await renderPage();

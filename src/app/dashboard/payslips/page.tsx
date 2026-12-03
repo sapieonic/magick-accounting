@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, GraduationCap, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
 import { downloadBlob } from "@/lib/download";
-import { monthKey } from "@/lib/month";
+import { dateKey, monthKey } from "@/lib/month";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
 import { useToast } from "@/components/ui/Toast";
@@ -16,34 +16,29 @@ import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import Field, { inputClass, selectClass, textareaClass } from "@/components/ui/Field";
 import { cn } from "@/components/ui/cn";
+import { binder } from "@/components/ui/binder";
 import { linkClass, panelClass } from "@/components/ui/styles";
 import FormSection, { FieldGrid, SectionRow } from "@/components/ui/FormSection";
-import PayslipLinesTable, { newPayslipRow, rowsTotal, type PayslipRow } from "@/components/payslip/ui/PayslipLinesTable";
+import PayslipLinesTable, { newPayslipRow, rowsToLines, type PayslipRow } from "@/components/payslip/ui/PayslipLinesTable";
 import PayslipSummary from "@/components/payslip/ui/PayslipSummary";
 import {
+  BANK_TRANSFER,
   DEDUCTION_SUGGESTIONS,
   DEFAULT_PAYSLIP_LINES,
   EARNING_SUGGESTIONS,
   PAYEE_DATE_FIELDS,
   PAYEE_FIELDS,
   PAYEE_TYPE_LABELS,
+  PAYSLIP_LIMITS,
   PAYSLIP_PAYMENT_MODES,
+  computePayslipTotals,
+  MONTH_NAMES,
   parsePayslip,
   payeeFieldLabel,
   payslipFilename,
   payslipTitle,
 } from "@/lib/payslip";
 import type { PayeeFieldKey, PayeeType } from "@/types/payslip";
-
-type InputEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
-
-/** `{ value, onChange }` for a string field of a state object. */
-function binder<T extends object>(state: T, set: Dispatch<SetStateAction<T>>) {
-  return (key: keyof T & string) => ({
-    value: String(state[key] ?? ""),
-    onChange: (e: InputEvent) => set((prev) => ({ ...prev, [key]: e.target.value })),
-  });
-}
 
 const numClass = cn(inputClass, "num");
 const required = (
@@ -79,7 +74,18 @@ function placeholderFor(key: PayeeFieldKey, type: PayeeType): string | undefined
 const presetRows = (type: PayeeType, kind: "earnings" | "deductions") =>
   DEFAULT_PAYSLIP_LINES[type][kind].map((label) => newPayslipRow(label));
 
-const isBlank = (rows: PayslipRow[]) => rows.every((r) => !r.amount.trim());
+/** Rows still exactly as a type's preset left them: same names, no amounts typed. */
+const isUntouched = (rows: PayslipRow[], preset: string[]) =>
+  rows.length === preset.length && rows.every((r, i) => r.label === preset[i] && !r.amount.trim());
+
+/** The pay period's month and year as two selects: `<input type="month">` is a plain text box in Firefox and Safari. */
+const MONTH_OPTIONS = MONTH_NAMES.map((label, i) => ({ value: String(i + 1).padStart(2, "0"), label }));
+
+function yearOptions(selected: number): number[] {
+  const now = new Date().getFullYear();
+  const years = Array.from({ length: 7 }, (_, i) => now - 5 + i);
+  return years.includes(selected) ? years : [...years, selected].sort((a, b) => a - b);
+}
 
 type PayeeState = Record<PayeeFieldKey | "name", string>;
 const EMPTY_PAYEE: PayeeState = {
@@ -108,7 +114,7 @@ export default function PayslipsPage() {
   const [payeeType, setPayeeType] = useState<PayeeType>("employee");
   const [slip, setSlip] = useState({
     payPeriod: monthKey(new Date()),
-    payDate: new Date().toISOString().split("T")[0],
+    payDate: dateKey(new Date()),
     workingDays: "",
     paidDays: "",
     paymentMode: PAYSLIP_PAYMENT_MODES[0] as string,
@@ -148,11 +154,12 @@ export default function PayslipsPage() {
     loadDefaults();
   }, [isAdmin, toast]);
 
-  /** Switching type swaps in that type's starting rows, unless amounts were entered. */
+  /** Switching type swaps in that type's starting rows, unless the rows were edited. */
   const changeType = (next: PayeeType) => {
     if (next === payeeType) return;
     setPayeeType(next);
-    if (isBlank(earnings) && isBlank(deductions)) {
+    const preset = DEFAULT_PAYSLIP_LINES[payeeType];
+    if (isUntouched(earnings, preset.earnings) && isUntouched(deductions, preset.deductions)) {
       setEarnings(presetRows(next, "earnings"));
       setDeductions(presetRows(next, "deductions"));
     }
@@ -165,19 +172,14 @@ export default function PayslipsPage() {
     onRemove: (i: number) => set((prev) => (prev.length <= minRows ? prev : prev.filter((_, idx) => idx !== i))),
   });
 
-  const totals = useMemo(() => {
-    const grossEarnings = rowsTotal(earnings);
-    const totalDeductions = rowsTotal(deductions);
-    return {
-      grossEarnings,
-      totalDeductions,
-      netPay: Math.round((grossEarnings - totalDeductions) * 100) / 100,
-    };
-  }, [earnings, deductions]);
+  const totals = useMemo(
+    () => computePayslipTotals({ earnings: rowsToLines(earnings), deductions: rowsToLines(deductions) }),
+    [earnings, deductions]
+  );
 
   const buildPayload = () => {
     const toLines = (rows: PayslipRow[]) => rows.map((r) => ({ label: r.label, amount: r.amount }));
-    const byBank = slip.paymentMode === "Bank transfer";
+    const byBank = slip.paymentMode === BANK_TRANSFER;
     return {
       payeeType,
       payPeriod: slip.payPeriod,
@@ -218,6 +220,8 @@ export default function PayslipsPage() {
 
   const typeLabel = PAYEE_TYPE_LABELS[payeeType];
   const title = payslipTitle(payeeType);
+  const [periodYear, periodMonth] = slip.payPeriod.split("-");
+  const setPeriod = (year: string, month: string) => setSlip((prev) => ({ ...prev, payPeriod: `${year}-${month}` }));
 
   return (
     <div className="flex animate-fade-in flex-col gap-6">
@@ -244,9 +248,32 @@ export default function PayslipsPage() {
               onChange={changeType}
               className="self-start"
             />
-            <FieldGrid min={180}>
+            <FieldGrid min={150}>
               <Field label={<>Month{required}</>}>
-                <input type="month" required {...bindSlip("payPeriod")} className={numClass} />
+                <select
+                  value={periodMonth}
+                  onChange={(e) => setPeriod(periodYear, e.target.value)}
+                  className={selectClass}
+                >
+                  {MONTH_OPTIONS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label={<>Year{required}</>}>
+                <select
+                  value={periodYear}
+                  onChange={(e) => setPeriod(e.target.value, periodMonth)}
+                  className={cn(selectClass, "num")}
+                >
+                  {yearOptions(Number(periodYear)).map((y) => (
+                    <option key={y} value={String(y)}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
               </Field>
               <Field label={<>Pay date{required}</>}>
                 <input type="date" required {...bindSlip("payDate")} className={numClass} />
@@ -278,10 +305,11 @@ export default function PayslipsPage() {
 
           <FormSection title={typeLabel} description={`Only the filled-in details are printed on the ${title.toLowerCase()}.`}>
             <FieldGrid>
-              <Field label={<>Name{required}</>}>
+              <Field label={<>{typeLabel} name{required}</>}>
                 <input
                   type="text"
                   required
+                  maxLength={PAYSLIP_LIMITS.text}
                   {...bindPayee("name")}
                   placeholder={payeeType === "intern" ? "e.g. Rahul Verma" : "e.g. Priya Sharma"}
                   className={inputClass}
@@ -291,6 +319,7 @@ export default function PayslipsPage() {
                 <Field key={key} label={payeeFieldLabel(key, payeeType)}>
                   <input
                     type={PAYEE_DATE_FIELDS.has(key) ? "date" : "text"}
+                    maxLength={PAYEE_DATE_FIELDS.has(key) ? undefined : PAYSLIP_LIMITS.text}
                     {...bindPayee(key)}
                     placeholder={placeholderFor(key, payeeType)}
                     className={PAYEE_DATE_FIELDS.has(key) || NUMERIC_FIELDS.has(key) ? numClass : inputClass}
@@ -337,17 +366,23 @@ export default function PayslipsPage() {
                   ))}
                 </select>
               </Field>
-              {slip.paymentMode === "Bank transfer" && (
+              {slip.paymentMode === BANK_TRANSFER && (
                 <>
                   <Field label="Bank">
-                    <input type="text" {...bindBank("bankName")} placeholder="e.g. HDFC Bank" className={inputClass} />
+                    <input
+                      type="text"
+                      maxLength={PAYSLIP_LIMITS.text}
+                      {...bindBank("bankName")}
+                      placeholder="e.g. HDFC Bank"
+                      className={inputClass}
+                    />
                   </Field>
                   <FieldGrid min={160}>
                     <Field label="Account number">
-                      <input type="text" {...bindBank("accountNumber")} className={numClass} />
+                      <input type="text" maxLength={PAYSLIP_LIMITS.text} {...bindBank("accountNumber")} className={numClass} />
                     </Field>
                     <Field label="IFSC">
-                      <input type="text" {...bindBank("ifsc")} className={numClass} />
+                      <input type="text" maxLength={PAYSLIP_LIMITS.text} {...bindBank("ifsc")} className={numClass} />
                     </Field>
                   </FieldGrid>
                 </>
@@ -365,18 +400,32 @@ export default function PayslipsPage() {
                 </>
               }
             >
-              <Field label={<>Name{required}</>}>
-                <input type="text" required {...bindCompany("name")} className={inputClass} />
+              <Field label={<>Company name{required}</>}>
+                <input type="text" required maxLength={PAYSLIP_LIMITS.text} {...bindCompany("name")} className={inputClass} />
               </Field>
-              <Field label="Address" hint="One line per row.">
-                <textarea rows={3} {...bindCompany("address")} className={cn(textareaClass, "resize-none")} />
+              <Field label="Address" hint={`One line per row, up to ${PAYSLIP_LIMITS.addressLines} lines.`}>
+                <textarea
+                  rows={3}
+                  maxLength={PAYSLIP_LIMITS.address}
+                  {...bindCompany("address")}
+                  className={cn(textareaClass, "resize-none")}
+                />
               </Field>
             </FormSection>
           </SectionRow>
 
-          <FormSection title="Notes" description="Printed at the foot of the slip, e.g. arrears or a loss-of-pay reason.">
-            <Field label="Notes" optional>
-              <textarea rows={2} maxLength={500} {...bindSlip("notes")} className={cn(textareaClass, "resize-none")} />
+          <FormSection>
+            <Field
+              label="Notes"
+              optional
+              hint={`Printed at the foot of the slip, e.g. arrears or a loss-of-pay reason. Up to ${PAYSLIP_LIMITS.notesLines} lines.`}
+            >
+              <textarea
+                rows={2}
+                maxLength={PAYSLIP_LIMITS.notes}
+                {...bindSlip("notes")}
+                className={cn(textareaClass, "resize-none")}
+              />
             </Field>
           </FormSection>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Receipt } from "lucide-react";
@@ -14,6 +14,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Button from "@/components/ui/Button";
 import Field, { inputClass, selectClass, textareaClass } from "@/components/ui/Field";
 import { cn } from "@/components/ui/cn";
+import { binder } from "@/components/ui/binder";
 import { linkClass, panelClass } from "@/components/ui/styles";
 import FormSection, { FieldGrid, SectionRow } from "@/components/ui/FormSection";
 import LineItemsTable, { newLineRow, type LineRow } from "@/components/invoice/ui/LineItemsTable";
@@ -21,16 +22,6 @@ import InvoiceSummary from "@/components/invoice/ui/InvoiceSummary";
 import { computeTotals, formatDiscountLabel } from "@/lib/invoice";
 import { PAYMENT_METHODS } from "@/types/invoice";
 import type { DiscountType, InvoiceData, ReceiptData } from "@/types/invoice";
-
-type InputEvent = ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>;
-
-/** `{ value, onChange }` for a string field of a state object. */
-function binder<T extends object>(state: T, set: Dispatch<SetStateAction<T>>) {
-  return (key: keyof T & string) => ({
-    value: String(state[key] ?? ""),
-    onChange: (e: InputEvent) => set((prev) => ({ ...prev, [key]: e.target.value })),
-  });
-}
 
 /** Checks shared by the invoice and the receipt; returns the first problem. */
 function invoiceError(data: InvoiceData): string | null {

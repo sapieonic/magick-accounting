@@ -6,6 +6,7 @@ import {
   daysInPayPeriod,
   formatDays,
   formatPayPeriod,
+  isCalendarDate,
   lossOfPayDays,
   parsePayslip,
   payeeFieldLabel,
@@ -164,6 +165,80 @@ describe("parsePayslip", () => {
     );
   });
 
+  it("rounds before dropping zero rows, so a fraction of a paisa isn't printed", () => {
+    const data = parsed({ earnings: [{ label: "Basic", amount: 1000 }, { label: "Dust", amount: 0.001 }] });
+    expect(data.earnings).toEqual([{ label: "Basic", amount: 1000 }]);
+    expect(parsePayslip(body({ earnings: [{ label: "Dust", amount: 0.004 }] }))).toBe("Add at least one earning with an amount");
+  });
+
+  it("only takes numbers or numeric strings as amounts and days", () => {
+    expect(parsePayslip(body({ earnings: [{ label: "Basic", amount: true }] }))).toBe("Every earning amount must be a number");
+    expect(parsePayslip(body({ earnings: [{ label: "Basic", amount: { n: 1 } }] }))).toBe(
+      "Every earning amount must be a number"
+    );
+    expect(parsePayslip(body({ attendance: { workingDays: true } }))).toBe("Working days must be between 1 and 30");
+    expect(parsePayslip(body({ attendance: { workingDays: 0.5 } }))).toBe("Working days must be between 1 and 30");
+    expect(parsePayslip(body({ attendance: { workingDays: 22, paidDays: 21.25 } }))).toBe("Days must be whole or half days");
+  });
+
+  it("caps amounts just under ₹10 crore", () => {
+    expect(parsed({ earnings: [{ label: "Basic", amount: 99999999.99 }] }).earnings[0].amount).toBe(99999999.99);
+    expect(parsePayslip(body({ earnings: [{ label: "Basic", amount: 1e21 }] }))).toBe(
+      "Earning amounts must be under ₹10 crore"
+    );
+  });
+
+  it("treats non-text values as blank instead of printing [object Object]", () => {
+    expect(parsePayslip(body({ payee: { name: { first: "A" } } }))).toBe("Employee name is required");
+    expect(parsed({ notes: { text: "hi" }, company: { name: "Co", address: ["x"] } })).toMatchObject({
+      company: { name: "Co", address: "" },
+    });
+    expect(parsed({ notes: { text: "hi" } }).notes).toBeUndefined();
+  });
+
+  it("limits text lengths and line counts", () => {
+    const long = "x".repeat(121);
+    expect(parsePayslip(body({ payee: { name: long } }))).toBe("Employee name can be at most 120 characters");
+    expect(parsePayslip(body({ payee: { name: "A", designation: long } }))).toBe(
+      "Designation can be at most 120 characters"
+    );
+    expect(parsePayslip(body({ company: { name: long } }))).toBe("Company name can be at most 120 characters");
+    expect(parsePayslip(body({ company: { name: "Co", address: "a\nb\nc\nd\ne\nf\ng" } }))).toBe(
+      "Company address can have at most 6 lines"
+    );
+    expect(parsePayslip(body({ earnings: [{ label: "x".repeat(81), amount: 1 }] }))).toBe(
+      "Earning names can be at most 80 characters"
+    );
+    expect(parsePayslip(body({ notes: "x".repeat(501) }))).toBe("Notes can be at most 500 characters");
+    expect(parsePayslip(body({ notes: Array.from({ length: 21 }, () => "n").join("\n") }))).toBe(
+      "Notes can have at most 20 lines"
+    );
+    expect(parsePayslip(body({ paymentMode: "Bank transfer", bank: { bankName: long } }))).toBe(
+      "Bank can be at most 120 characters"
+    );
+  });
+
+  it("checks dates are real calendar days", () => {
+    expect(isCalendarDate("2026-02-28")).toBe(true);
+    expect(isCalendarDate("2028-02-29")).toBe(true);
+    expect(isCalendarDate("2026-02-31")).toBe(false);
+    expect(isCalendarDate("2026-13-01")).toBe(false);
+    expect(parsePayslip(body({ payDate: "2026-02-31" }))).toBe("A valid pay date is required");
+    expect(parsePayslip(body({ payee: { name: "A", joiningDate: "2024-04-31" } }))).toBe(
+      "Date of joining is not a valid date"
+    );
+  });
+
+  it("accepts only the known payment modes and keeps bank details only for a bank transfer", () => {
+    const bank = { bankName: "HDFC Bank", accountNumber: "5010", ifsc: "HDFC0001234" };
+    expect(parsePayslip(body({ paymentMode: "Crypto" }))).toBe(
+      "Payment mode must be one of: Bank transfer, UPI, Cheque, Cash"
+    );
+    expect(parsed({ paymentMode: "UPI", bank }).bank).toBeUndefined();
+    expect(parsed({ bank }).bank).toBeUndefined();
+    expect(parsed({ paymentMode: "Bank transfer", bank }).bank).toEqual(bank);
+  });
+
   it("keeps payment details and notes only when given", () => {
     const data = parsed({
       paymentMode: "Bank transfer",
@@ -173,7 +248,7 @@ describe("parsePayslip", () => {
     expect(data.paymentMode).toBe("Bank transfer");
     expect(data.bank).toEqual({ bankName: "HDFC Bank", accountNumber: "5010", ifsc: "HDFC0001234" });
     expect(data.notes).toBe("Arrears for October.");
-    expect(parsed({ bank: { bankName: "", accountNumber: "", ifsc: "" } }).bank).toBeUndefined();
+    expect(parsed({ paymentMode: "Bank transfer", bank: { bankName: "", accountNumber: "", ifsc: "" } }).bank).toBeUndefined();
   });
 });
 
@@ -200,6 +275,7 @@ describe("labels and formatting", () => {
     expect(formatPayPeriod("bad")).toBe("bad");
     expect(daysInPayPeriod("2028-02")).toBe(29);
     expect(formatDays(21.5)).toBe("21.5");
+    expect(lossOfPayDays({ workingDays: 22, paidDays: 22 })).toBe(0);
     expect(formatDays(22)).toBe("22");
     expect(lossOfPayDays({ workingDays: 22, paidDays: 20.5 })).toBe(1.5);
   });

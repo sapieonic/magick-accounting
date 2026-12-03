@@ -7,7 +7,7 @@ import { cn } from "@/components/ui/cn";
 import { inputClass, panelPadX } from "@/components/ui/styles";
 import Money from "@/components/ui/Money";
 import { formatRupees } from "@/lib/invoice";
-import { MAX_PAYSLIP_LINES } from "@/lib/payslip";
+import { MAX_PAYSLIP_AMOUNT, MAX_PAYSLIP_LINES, PAYSLIP_LIMITS, sumPayslipAmounts } from "@/lib/payslip";
 
 export interface PayslipRow {
   /** Stable React key, so removing a row doesn't shift state onto its neighbour. */
@@ -19,10 +19,14 @@ export interface PayslipRow {
 let nextRowId = 0;
 export const newPayslipRow = (label = ""): PayslipRow => ({ id: `pay-${++nextRowId}`, label, amount: "" });
 
-/** Sum of the rows' amounts as typed (blank or invalid counts as 0). */
+/** The rows as payslip lines, amounts as typed (blank or invalid count as 0). */
+export function rowsToLines(rows: PayslipRow[]) {
+  return rows.map((r) => ({ label: r.label.trim(), amount: parseFloat(r.amount) || 0 }));
+}
+
+/** Sum of the rows' amounts, rounded as the payslip rounds them. */
 export function rowsTotal(rows: PayslipRow[]): number {
-  const total = rows.reduce((s, r) => s + Math.max(0, parseFloat(r.amount) || 0), 0);
-  return Math.round((total + Number.EPSILON) * 100) / 100;
+  return sumPayslipAmounts(rowsToLines(rows).map((l) => l.amount));
 }
 
 interface PayslipLinesTableProps {
@@ -99,6 +103,7 @@ export default function PayslipLinesTable({
               <input
                 type="text"
                 list={listId}
+                maxLength={PAYSLIP_LIMITS.label}
                 value={row.label}
                 onChange={(e) => onChange(i, { label: e.target.value })}
                 placeholder={`${noun} name`}
@@ -108,6 +113,7 @@ export default function PayslipLinesTable({
               <input
                 type="number"
                 min="0"
+                max={MAX_PAYSLIP_AMOUNT}
                 step="0.01"
                 inputMode="decimal"
                 value={row.amount}

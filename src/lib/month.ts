@@ -11,6 +11,11 @@ export function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
+/** The "YYYY-MM-DD" key of `date`'s day, in local time (not UTC, unlike toISOString). */
+export function dateKey(date: Date): string {
+  return `${monthKey(date)}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
 /** First day of a "YYYY-MM" month key, in local time. */
 export function monthFromKey(key: string): Date {
   const [year, month] = key.split("-").map(Number);

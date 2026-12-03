@@ -91,8 +91,8 @@ describe("payslip PDF", () => {
     expect(text).toContain("2,000.00"); // deductions
     expect(text).toContain("₹73,000.00"); // net
     expect(text).toContain("Indian Rupee Seventy-Three Thousand Only");
-    expect(text).toContain("Loss Of Pay Days");
-    expect(text).toContain("Account Number: 50100123456789");
+    expect(text).toContain("Loss of pay days");
+    expect(text).toContain("Account number: 50100123456789");
     expect(text).toContain("Includes one day of loss of pay.");
   });
 
@@ -119,7 +119,7 @@ describe("payslip PDF", () => {
     expect(text).toContain("No deductions");
     expect(text).toContain("computer-generated stipend slip");
     expect(text).not.toContain("UAN");
-    expect(text).not.toContain("Working Days");
+    expect(text).not.toContain("Working days");
     expect(text).not.toContain("Notes");
   });
 
@@ -128,8 +128,39 @@ describe("payslip PDF", () => {
     const pages = await readPages(slip({ earnings: many("Allowance", 30), deductions: many("Recovery", 30) }));
     expect(pages.length).toBeGreaterThan(1);
     assertFooterClearsContent(pages);
-    const totalsPage = pageOf(pages, "Gross Earnings");
-    expect(pageOf(pages, "Net Pay In Words")).toBe(totalsPage);
-    expect(pageOf(pages, "Payment Details")).toBe(totalsPage);
+    const totalsPage = pageOf(pages, "Gross earnings");
+    expect(pageOf(pages, "Net pay in words")).toBe(totalsPage);
+    expect(pageOf(pages, "Payment details")).toBe(totalsPage);
+  });
+
+  it("lets the longest allowed notes run onto the next page without squashing the slip", async () => {
+    // Before notes left the no-wrap block, ~45 short lines collapsed the whole page.
+    const many = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({ label: `${prefix} ${i + 1}`, amount: 100 }));
+    const notes = Array.from({ length: 20 }, (_, i) => `Note line ${i + 1}: ${"x".repeat(8)}`).join("\n");
+    expect(notes.length).toBeLessThanOrEqual(500);
+    const pages = await readPages(slip({ earnings: many("Allowance", 30), deductions: many("Recovery", 30), notes }));
+    assertFooterClearsContent(pages);
+    const first = pages[0];
+    // The header still stands apart: title above the period, logo-side company name below both.
+    const y = (needle: string) => first.find((l) => l.text.includes(needle))!.y0;
+    expect(y("For November 2026")).toBeGreaterThan(y("PAYSLIP") + 10);
+    expect(y("MagickVoice LLP")).toBeGreaterThan(y("For November 2026") + 20);
+    expect(allText(pages)).toContain("Note line 20");
+    expect(pageOf(pages, "Net pay in words")).toBe(pageOf(pages, "Gross earnings"));
+  });
+
+  it("wraps the longest allowed names inside their columns", async () => {
+    const label = "Special allowance for night shifts and weekend on-call support rotations, Q3";
+    expect(label.length).toBeLessThanOrEqual(80);
+    const pages = await readPages(
+      slip({
+        payee: { name: "A".repeat(60) + " " + "B".repeat(59), designation: "Principal ".repeat(12).trim() },
+        earnings: [{ label, amount: 99999999.99 }],
+        deductions: [{ label, amount: 1 }],
+      })
+    );
+    expect(pages).toHaveLength(1);
+    assertFooterClearsContent(pages);
+    expect(allText(pages)).toContain("9,99,99,999.99");
   });
 });

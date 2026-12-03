@@ -18,14 +18,44 @@ function round2(n: number): number {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
-const str = (v: unknown) => String(v ?? "").trim();
+/** Text of a string or number field; anything else (objects, booleans) reads as blank. */
+const str = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v).trim() : "");
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A YYYY-MM-DD string naming a real calendar day (no 31 February). */
+export function isCalendarDate(iso: string): boolean {
+  if (!ISO_DATE.test(iso)) return false;
+  const [y, m, d] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
 
 /** Upper bound on earnings or deductions rows; far more than any slip needs. */
 export const MAX_PAYSLIP_LINES = 30;
 
+/**
+ * Text limits, enforced by the parser (and as `maxLength` on the form). They
+ * keep every block of the PDF well inside one page and the request small.
+ */
+export const PAYSLIP_LIMITS = {
+  /** An earning or deduction name. */
+  label: 80,
+  /** Payee details, company name, bank fields. */
+  text: 120,
+  address: 300,
+  addressLines: 6,
+  notes: 500,
+  notesLines: 20,
+} as const;
+
+/** Largest single earning or deduction: just under ₹10 crore. */
+export const MAX_PAYSLIP_AMOUNT = 99_999_999.99;
+
 /** How the net pay reached the payee. */
 export const PAYSLIP_PAYMENT_MODES = ["Bank transfer", "UPI", "Cheque", "Cash"] as const;
+
+/** The mode whose slip carries the payee's bank account. */
+export const BANK_TRANSFER = "Bank transfer";
 
 /** Payee fields that apply to each type, in the order the form and PDF show them. */
 export const PAYEE_FIELDS: Record<PayeeType, PayeeFieldKey[]> = {
@@ -102,7 +132,8 @@ export const DEDUCTION_SUGGESTIONS = [
   "Loan recovery",
 ];
 
-const MONTHS = [
+/** English month names, January first. */
+export const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
@@ -111,7 +142,7 @@ const MONTHS = [
 export function formatPayPeriod(key: string): string {
   if (!MONTH_KEY.test(key)) return key;
   const [year, month] = key.split("-").map(Number);
-  return `${MONTHS[month - 1]} ${year}`;
+  return `${MONTH_NAMES[month - 1]} ${year}`;
 }
 
 /** Number of days in a "YYYY-MM" month (0 for an invalid key). */
@@ -121,21 +152,28 @@ export function daysInPayPeriod(key: string): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
+/** Days are whole or half days; the parser rejects anything finer. */
+const isHalfStep = (n: number) => Number.isInteger(n * 2);
+
 /** Days, without a trailing ".0" (e.g. 22, 21.5). */
 export function formatDays(n: number): string {
-  return String(Math.round((Number(n) || 0) * 10) / 10);
+  return String(Math.round((Number(n) || 0) * 2) / 2);
 }
 
 /** Loss-of-pay days: working days not paid for. */
 export function lossOfPayDays(attendance: PayslipAttendance): number {
-  return Math.max(0, Math.round((attendance.workingDays - attendance.paidDays) * 10) / 10);
+  return Math.max(0, Math.round((attendance.workingDays - attendance.paidDays) * 2) / 2);
+}
+
+/** Sum of amounts to the paisa; negative or invalid amounts count as 0. */
+export function sumPayslipAmounts(amounts: number[]): number {
+  return round2(amounts.reduce((s, a) => s + Math.max(0, Number(a) || 0), 0));
 }
 
 /** Gross earnings, total deductions and net pay (gross − deductions). */
 export function computePayslipTotals(data: Pick<PayslipData, "earnings" | "deductions">): PayslipTotals {
-  const sum = (lines: PayslipLine[]) => round2(lines.reduce((s, l) => s + Math.max(0, Number(l.amount) || 0), 0));
-  const grossEarnings = sum(data.earnings);
-  const totalDeductions = sum(data.deductions);
+  const grossEarnings = sumPayslipAmounts(data.earnings.map((l) => l.amount));
+  const totalDeductions = sumPayslipAmounts(data.deductions.map((l) => l.amount));
   return { grossEarnings, totalDeductions, netPay: round2(grossEarnings - totalDeductions) };
 }
 
@@ -159,18 +197,26 @@ function parseLines(raw: unknown, kind: "earning" | "deduction"): PayslipLine[] 
   if (raw.length > MAX_PAYSLIP_LINES) {
     return `A payslip can have at most ${MAX_PAYSLIP_LINES} ${kind}s`;
   }
+  const Kind = kind === "earning" ? "Earning" : "Deduction";
   const lines: PayslipLine[] = [];
   for (const it of raw) {
-    const item = (it ?? {}) as Record<string, unknown>;
+    const item = (it && typeof it === "object" ? it : {}) as Record<string, unknown>;
     const label = str(item.label);
     const rawAmount = typeof item.amount === "string" ? item.amount.trim() : item.amount;
     if (rawAmount == null || rawAmount === "") continue;
+    if (typeof rawAmount !== "number" && typeof rawAmount !== "string") return `Every ${kind} amount must be a number`;
     const amount = Number(rawAmount);
     if (!Number.isFinite(amount)) return `Every ${kind} amount must be a number`;
-    if (amount < 0) return `${kind === "earning" ? "Earning" : "Deduction"} amounts can't be negative`;
-    if (amount === 0) continue;
+    if (amount < 0) return `${Kind} amounts can't be negative`;
+    if (amount > MAX_PAYSLIP_AMOUNT) return `${Kind} amounts must be under ₹10 crore`;
+    // Round first, so a fraction of a paisa doesn't print as a ₹0.00 row.
+    const rounded = round2(amount);
+    if (rounded === 0) continue;
     if (!label) return `Every ${kind} with an amount needs a label`;
-    lines.push({ label, amount: round2(amount) });
+    if (label.length > PAYSLIP_LIMITS.label) {
+      return `${Kind} names can be at most ${PAYSLIP_LIMITS.label} characters`;
+    }
+    lines.push({ label, amount: rounded });
   }
   return lines;
 }
@@ -178,20 +224,28 @@ function parseLines(raw: unknown, kind: "earning" | "deduction"): PayslipLine[] 
 function parseAttendance(raw: unknown, payPeriod: string): PayslipAttendance | undefined | string {
   if (!raw || typeof raw !== "object") return undefined;
   const a = raw as Record<string, unknown>;
-  const blank = (v: unknown) => v == null || str(v) === "";
+  const blank = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
+  // Booleans, objects and the like are not a number of days.
+  const days = (v: unknown) => (typeof v === "number" || typeof v === "string" ? Number(v) : NaN);
   if (blank(a.workingDays) && blank(a.paidDays)) return undefined;
   if (blank(a.workingDays)) return "Enter the working days for the paid days to count against";
 
-  const workingDays = Number(a.workingDays);
+  const workingDays = days(a.workingDays);
   const maxDays = daysInPayPeriod(payPeriod) || 31;
-  if (!Number.isFinite(workingDays) || workingDays <= 0 || workingDays > maxDays) {
+  if (!Number.isFinite(workingDays) || workingDays < 1 || workingDays > maxDays) {
     return `Working days must be between 1 and ${maxDays}`;
   }
-  const paidDays = blank(a.paidDays) ? workingDays : Number(a.paidDays);
+  const paidDays = blank(a.paidDays) ? workingDays : days(a.paidDays);
   if (!Number.isFinite(paidDays) || paidDays < 0 || paidDays > workingDays) {
     return "Paid days must be between 0 and the working days";
   }
+  if (!isHalfStep(workingDays) || !isHalfStep(paidDays)) return "Days must be whole or half days";
   return { workingDays, paidDays };
+}
+
+/** An object's own fields, or none for anything that isn't a plain object. */
+function asRecord(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
 /**
@@ -209,23 +263,38 @@ export function parsePayslip(body: unknown): PayslipData | string {
   if (!MONTH_KEY.test(payPeriod)) return "A valid pay period (month) is required";
 
   const payDate = str(b.payDate);
-  if (!ISO_DATE.test(payDate)) return "A valid pay date is required";
+  if (!isCalendarDate(payDate)) return "A valid pay date is required";
 
-  const company = (b.company ?? {}) as Record<string, unknown>;
+  const company = asRecord(b.company);
   const companyName = str(company.name);
   if (!companyName) return "Company name is required";
+  const companyAddress = typeof company.address === "string" ? company.address.trim() : "";
+  const tooLong = (value: string, label: string, max: number = PAYSLIP_LIMITS.text) =>
+    value.length > max ? `${label} can be at most ${max} characters` : null;
+  const lineCount = (value: string) => value.split("\n").filter((l) => l.trim()).length;
+  const companyError =
+    tooLong(companyName, "Company name") ??
+    tooLong(companyAddress, "Company address", PAYSLIP_LIMITS.address) ??
+    (lineCount(companyAddress) > PAYSLIP_LIMITS.addressLines
+      ? `Company address can have at most ${PAYSLIP_LIMITS.addressLines} lines`
+      : null);
+  if (companyError) return companyError;
 
-  const rawPayee = (b.payee ?? {}) as Record<string, unknown>;
+  const rawPayee = asRecord(b.payee);
+  const typeLabel = PAYEE_TYPE_LABELS[payeeType];
   const name = str(rawPayee.name);
-  if (!name) return `${PAYEE_TYPE_LABELS[payeeType]} name is required`;
+  if (!name) return `${typeLabel} name is required`;
+  const nameError = tooLong(name, `${typeLabel} name`);
+  if (nameError) return nameError;
 
   const payee: PayslipPayee = { name };
   for (const key of PAYEE_FIELDS[payeeType]) {
     let value = str(rawPayee[key]);
     if (!value) continue;
-    if (PAYEE_DATE_FIELDS.has(key) && !ISO_DATE.test(value)) {
-      return `${payeeFieldLabel(key, payeeType)} is not a valid date`;
-    }
+    const label = payeeFieldLabel(key, payeeType);
+    if (PAYEE_DATE_FIELDS.has(key) && !isCalendarDate(value)) return `${label} is not a valid date`;
+    const fieldError = tooLong(value, label);
+    if (fieldError) return fieldError;
     if (key === "pan") value = value.toUpperCase();
     payee[key] = value;
   }
@@ -247,22 +316,34 @@ export function parsePayslip(body: unknown): PayslipData | string {
     return "Deductions can't be more than the gross earnings";
   }
 
-  const rawBank = (b.bank ?? {}) as Record<string, unknown>;
+  const paymentMode = str(b.paymentMode);
+  if (paymentMode && !(PAYSLIP_PAYMENT_MODES as readonly string[]).includes(paymentMode)) {
+    return `Payment mode must be one of: ${PAYSLIP_PAYMENT_MODES.join(", ")}`;
+  }
+
+  // Only a bank transfer has an account to print; other modes drop it.
+  const rawBank = asRecord(b.bank);
   const bank: PayslipBank = {
     bankName: str(rawBank.bankName),
     accountNumber: str(rawBank.accountNumber),
     ifsc: str(rawBank.ifsc).toUpperCase(),
   };
-  const hasBank = Boolean(bank.bankName || bank.accountNumber || bank.ifsc);
+  const bankError =
+    tooLong(bank.bankName, "Bank") ?? tooLong(bank.accountNumber, "Account number") ?? tooLong(bank.ifsc, "IFSC");
+  if (bankError) return bankError;
+  const hasBank = paymentMode === BANK_TRANSFER && Boolean(bank.bankName || bank.accountNumber || bank.ifsc);
 
-  const paymentMode = str(b.paymentMode);
-  const notes = String(b.notes ?? "").trim();
+  const notes = typeof b.notes === "string" ? b.notes.trim() : "";
+  const notesError =
+    tooLong(notes, "Notes", PAYSLIP_LIMITS.notes) ??
+    (lineCount(notes) > PAYSLIP_LIMITS.notesLines ? `Notes can have at most ${PAYSLIP_LIMITS.notesLines} lines` : null);
+  if (notesError) return notesError;
 
   return {
     payeeType,
     payPeriod,
     payDate,
-    company: { name: companyName, address: String(company.address ?? "").trim() },
+    company: { name: companyName, address: companyAddress },
     payee,
     ...(attendance ? { attendance } : {}),
     earnings,

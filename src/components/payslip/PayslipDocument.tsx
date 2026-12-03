@@ -12,10 +12,7 @@ import {
   payeeFieldLabel,
   payslipTitle,
 } from "@/lib/payslip";
-import { styles, LOGO_PATH, MetaRow } from "@/components/invoice/pdfBase";
-
-const MUTED = "#7b8087";
-const LINE = "#e4e6e9";
+import { styles, LOGO_PATH, MetaRow, MUTED, LINE, HEADER_BG } from "@/components/invoice/pdfBase";
 
 // Earnings and deductions sit side by side: 2 × 257 + 11 gap = 525, the
 // A4 width minus the page's horizontal padding.
@@ -59,7 +56,7 @@ const local = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 6,
     borderTopWidth: 1.5,
-    borderTopColor: "#3f444b",
+    borderTopColor: HEADER_BG,
     borderBottomWidth: 1,
     borderBottomColor: LINE,
   },
@@ -67,7 +64,7 @@ const local = StyleSheet.create({
   netValue: { fontSize: 13, fontWeight: 700 },
 
   notes: { marginTop: 18 },
-  notesLine: { fontSize: 8.5, color: MUTED, marginTop: 2 },
+  notesLine: { fontSize: 8.5, color: MUTED, marginTop: 2, lineHeight: 1.4 },
 });
 
 function SplitCell({ line, gap }: { line?: PayslipLine; gap?: boolean }) {
@@ -114,7 +111,7 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
           <View style={styles.headerRight}>
             <Text style={styles.docTitle}>{title.toUpperCase()}</Text>
             <Text style={styles.invoiceNo}>For {period}</Text>
-            <Text style={styles.balanceLabel}>Net Pay</Text>
+            <Text style={styles.balanceLabel}>Net pay</Text>
             <Text style={styles.balanceValue}>{formatRupees(totals.netPay)}</Text>
           </View>
         </View>
@@ -142,13 +139,13 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
             ))}
           </View>
           <View style={styles.metaTable}>
-            <MetaRow label="Pay Period :" value={period} />
-            <MetaRow label="Pay Date :" value={formatInvoiceDate(data.payDate)} />
+            <MetaRow label="Pay period" value={period} />
+            <MetaRow label="Pay date" value={formatInvoiceDate(data.payDate)} />
             {data.attendance ? (
               <>
-                <MetaRow label="Working Days :" value={formatDays(data.attendance.workingDays)} />
-                <MetaRow label="Paid Days :" value={formatDays(data.attendance.paidDays)} />
-                <MetaRow label="Loss Of Pay Days :" value={formatDays(lossOfPayDays(data.attendance))} />
+                <MetaRow label="Working days" value={formatDays(data.attendance.workingDays)} />
+                <MetaRow label="Paid days" value={formatDays(data.attendance.paidDays)} />
+                <MetaRow label="Loss of pay days" value={formatDays(lossOfPayDays(data.attendance))} />
               </>
             ) : null}
           </View>
@@ -178,54 +175,55 @@ export function PayslipDocument({ data }: { data: PayslipData }) {
           </View>
         ))}
 
-        {/* Totals, net pay and payment details stay on one page. */}
+        {/* Totals, net pay and payment details stay on one page. Every part of
+            this block is capped by the parser, so it always fits on one. */}
         <View wrap={false}>
           <View style={local.splitRow}>
             <View style={local.totalCell}>
-              <Text style={local.totalLabel}>Gross Earnings</Text>
+              <Text style={local.totalLabel}>Gross earnings</Text>
               <Text style={local.totalAmount}>{formatAmount(totals.grossEarnings)}</Text>
             </View>
             <View style={[local.totalCell, { marginLeft: GAP }]}>
-              <Text style={local.totalLabel}>Total Deductions</Text>
+              <Text style={local.totalLabel}>Total deductions</Text>
               <Text style={local.totalAmount}>{formatAmount(totals.totalDeductions)}</Text>
             </View>
           </View>
 
           <View style={local.net}>
-            <Text style={local.netLabel}>Net Pay</Text>
+            <Text style={local.netLabel}>Net pay</Text>
             <Text style={local.netValue}>{formatRupees(totals.netPay)}</Text>
           </View>
 
           <View style={styles.words}>
-            <Text style={styles.wordsLabel}>Net Pay In Words:</Text>
+            <Text style={styles.wordsLabel}>Net pay in words:</Text>
             <Text style={styles.wordsValue}>{amountInWords(totals.netPay)}</Text>
           </View>
 
           {data.paymentMode || bank ? (
             <View style={styles.payment}>
-              <Text style={styles.paymentTitle}>Payment Details</Text>
+              <Text style={styles.paymentTitle}>Payment details</Text>
               {data.paymentMode ? (
-                <Text style={styles.paymentLine}>Payment Mode: {data.paymentMode}</Text>
+                <Text style={styles.paymentLine}>Payment mode: {data.paymentMode}</Text>
               ) : null}
               {bank?.bankName ? <Text style={styles.paymentLine}>Bank: {bank.bankName}</Text> : null}
               {bank?.accountNumber ? (
-                <Text style={styles.paymentLine}>Account Number: {bank.accountNumber}</Text>
+                <Text style={styles.paymentLine}>Account number: {bank.accountNumber}</Text>
               ) : null}
               {bank?.ifsc ? <Text style={styles.paymentLine}>IFSC: {bank.ifsc}</Text> : null}
             </View>
           ) : null}
-
-          {notesLines.length > 0 ? (
-            <View style={local.notes}>
-              <Text style={styles.paymentTitle}>Notes</Text>
-              {notesLines.map((line, i) => (
-                <Text key={i} style={local.notesLine}>
-                  {line}
-                </Text>
-              ))}
-            </View>
-          ) : null}
         </View>
+
+        {/* Notes flow on their own, so they may continue on the next page. */}
+        {notesLines.length > 0 ? (
+          <View style={local.notes}>
+            <Text style={styles.paymentTitle} minPresenceAhead={24}>
+              Notes
+            </Text>
+            {/* One Text, so its widow and orphan control keeps 2+ lines together across a break. */}
+            <Text style={local.notesLine}>{notesLines.join("\n")}</Text>
+          </View>
+        ) : null}
 
         {/* Footer */}
         <Text style={styles.footer} fixed>

@@ -32,6 +32,13 @@ describe("POST /api/payslips/generate", () => {
     vi.mocked(verifyAuth).mockResolvedValue({ _id: "a1", email: "a@example.com", name: "Admin", role: "admin" } as never);
   });
 
+  it("passes on an authentication failure", async () => {
+    const { NextResponse } = await import("next/server");
+    vi.mocked(verifyAuth).mockResolvedValue(NextResponse.json({ error: "Unauthorized" }, { status: 401 }));
+    const res = await POST(request(validBody));
+    expect(res.status).toBe(401);
+  });
+
   it("is admin only", async () => {
     vi.mocked(verifyAuth).mockResolvedValue({ _id: "u1", email: "u@example.com", name: "User", role: "user" } as never);
     const res = await POST(request(validBody));
@@ -42,6 +49,14 @@ describe("POST /api/payslips/generate", () => {
     const res = await POST(request({ ...validBody, earnings: [] }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Add at least one earning with an amount" });
+  });
+
+  it("rejects a body that is not JSON and over-long text", async () => {
+    const bad = await POST({ json: async () => Promise.reject(new SyntaxError("bad json")) } as unknown as NextRequest);
+    expect(bad.status).toBe(400);
+    const long = await POST(request({ ...validBody, notes: "x".repeat(200_000) }));
+    expect(long.status).toBe(400);
+    expect(await long.json()).toEqual({ error: "Notes can be at most 500 characters" });
   });
 
   it("returns a PDF named after the payee and period", async () => {

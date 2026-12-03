@@ -63,11 +63,14 @@ export default function PayslipSummary({
 
       <dl className="border-t border-rule-2 pt-2 text-sm">
         <Row label="Gross earnings" value={formatRupees(totals.grossEarnings)} />
-        <Row label="Total deductions" value={`-${formatRupees(totals.totalDeductions)}`} />
+        <Row
+          label="Total deductions"
+          value={totals.totalDeductions > 0 ? `-${formatRupees(totals.totalDeductions)}` : formatRupees(0)}
+        />
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-rule pt-3">
           <dt className="text-sm font-medium text-ink">Net pay</dt>
           <dd className={cn("figure text-[clamp(22px,9cqi,30px)] font-medium", negative ? "text-danger" : "text-ink")}>
-            {negative ? `-${formatRupees(-totals.netPay)}` : withPaise(formatRupees(totals.netPay))}
+            {withPaise(negative ? `-${formatRupees(-totals.netPay)}` : formatRupees(totals.netPay))}
           </dd>
         </div>
       </dl>
