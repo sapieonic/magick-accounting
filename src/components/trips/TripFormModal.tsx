@@ -15,14 +15,6 @@ import { DialogActions } from "@/components/ui/ConfirmDialog";
 import { FieldGrid } from "@/components/ui/FormSection";
 import { ICON_STROKE } from "@/components/ui/styles";
 
-function Required() {
-  return (
-    <span aria-hidden="true" className="text-danger">
-      *
-    </span>
-  );
-}
-
 interface Member {
   _id: string;
   name: string;
@@ -236,7 +228,7 @@ export default function TripFormModal({ isOpen, onClose, trip, onSaved }: TripFo
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={isEdit ? "Edit trip" : "New trip"} maxWidth="max-w-2xl">
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-        <Field label={<>Trip name <Required /></>}>
+        <Field label="Trip name" required>
           <input
             ref={nameRef}
             value={form.name}
@@ -289,11 +281,11 @@ export default function TripFormModal({ isOpen, onClose, trip, onSaved }: TripFo
         </div>
 
         <FieldGrid>
-          <Field label={<>Start date <Required /></>} icon={CalendarDays}>
+          <Field label="Start date" required icon={CalendarDays}>
             <input type="date" value={form.startDate} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
           </Field>
           <Field
-            label={<>End date <Required /></>}
+            label="End date" required
             icon={CalendarDays}
             hint={dayCount !== null ? `${dayCount} day${dayCount !== 1 ? "s" : ""}` : undefined}
           >
@@ -308,7 +300,7 @@ export default function TripFormModal({ isOpen, onClose, trip, onSaved }: TripFo
         </FieldGrid>
 
         <div className="flex flex-col gap-2">
-          <Field label={<>Travelers <Required /></>} icon={Users}>
+          <Field label="Travelers" required icon={Users}>
             <MultiSelect
               options={travelerOptions}
               selected={form.travelers}

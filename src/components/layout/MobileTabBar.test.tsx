@@ -25,6 +25,7 @@ describe("MobileTabBar", () => {
     "/dashboard/departments",
     "/dashboard/categories",
     "/dashboard/invoices",
+    "/dashboard/payslips",
     "/dashboard/admin/users",
     "/dashboard/admin/settings",
     "/dashboard/profile",

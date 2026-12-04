@@ -24,9 +24,9 @@ Font.registerHyphenationCallback((word) => [word]);
 export const LOGO_PATH = path.join(ASSET_DIR, "logo.png");
 
 const INK = "#33373d";
-const MUTED = "#7b8087";
-const LINE = "#e4e6e9";
-const HEADER_BG = "#3f444b";
+export const MUTED = "#7b8087";
+export const LINE = "#e4e6e9";
+export const HEADER_BG = "#3f444b";
 const PAID_GREEN = "#1f9d57";
 
 // Column widths (pt); sum = 525 = A4 width minus horizontal padding.
@@ -167,4 +167,12 @@ export function MetaRow({ label, value }: { label: string; value: string }) {
       <Text style={styles.metaValue}>{value}</Text>
     </View>
   );
+}
+
+/** Multi-line free text (an address, notes) as its trimmed, non-blank lines. */
+export function textLines(text: string | undefined): string[] {
+  return (text ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
 }

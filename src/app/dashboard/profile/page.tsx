@@ -17,7 +17,7 @@ const ROLES: Record<"master_admin" | "admin" | "user", { label: string; note: st
     label: "Master admin",
     note: "Sees every expense, has the admin pages and can change people's roles.",
   },
-  admin: { label: "Admin", note: "Sees every expense and has the admin pages: invoices, users and settings." },
+  admin: { label: "Admin", note: "Sees every expense and has the admin pages: invoices, payslips, users and settings." },
   user: { label: "Member", note: "Sees and manages the expenses you submit." },
 };
 

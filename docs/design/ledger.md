@@ -101,7 +101,8 @@ Standalone it has its own border. Rows inside a flush panel use `panelPadX` (fro
   <input className={cn(inputClass, "num text-right", aiFilled && aiFilledClass)} inputMode="decimal" />
 </Field>
 ```
-`Field`: `label`, one child control, `hint?`, `error?`, `icon?`, `aside?`, `optional?`, `htmlFor?`. It injects
+`Field`: `label`, one child control, `hint?`, `error?`, `icon?`, `aside?`, `optional?` (a quiet ", optional"),
+`required?` (a red asterisk, `aria-hidden`; give the control `required` too), `htmlFor?`. It injects
 `id`, `aria-describedby`, `aria-invalid` into the child. With `htmlFor` (a compound child, e.g. chips + input)
 it leaves the child alone; point the inner control at `${htmlFor}-hint` / `${htmlFor}-error` yourself.
 Style helpers (from `Field` or `styles`): `inputClass`, `selectClass`, `textareaClass` (all `w-full`),

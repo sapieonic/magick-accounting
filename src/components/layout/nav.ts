@@ -4,6 +4,7 @@ import {
   ChartNoAxesColumn,
   ClipboardCheck,
   FileText,
+  HandCoins,
   Package,
   ReceiptText,
   SlidersHorizontal,
@@ -36,6 +37,7 @@ export const APPROVALS_HREF = "/dashboard/approvals";
 export const ADMIN_ITEMS: NavItem[] = [
   { href: APPROVALS_HREF, label: "Approvals", icon: ClipboardCheck },
   { href: "/dashboard/invoices", label: "Invoices", icon: FileText },
+  { href: "/dashboard/payslips", label: "Payslips", icon: HandCoins },
   { href: "/dashboard/admin/users", label: "Users", icon: Users },
   { href: "/dashboard/admin/settings", label: "Settings", icon: SlidersHorizontal },
 ];
