@@ -1,3 +1,10 @@
+# [1.18.0](https://github.com/sapieonic/magick-accounting/compare/v1.17.0...v1.18.0) (2026-12-04)
+
+
+### Features
+
+* generate payslips for employees and interns ([#36](https://github.com/sapieonic/magick-accounting/issues/36)) ([9c7b5b2](https://github.com/sapieonic/magick-accounting/commit/9c7b5b298cf5e3e0f823894a261b93e7f93184f1))
+
 # [1.17.0](https://github.com/sapieonic/magick-accounting/compare/v1.16.0...v1.17.0) (2026-11-26)
 
 
