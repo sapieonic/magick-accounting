@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Bot, Coins, FileText, Shield } from "lucide-react";
+import { Coins, FileText, Shield } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
@@ -14,6 +14,7 @@ import SettingsNav, { type SettingsSection } from "@/components/settings/Setting
 import DomainSettings, { type AllowedDomain } from "@/components/settings/DomainSettings";
 import CurrencySettings, { type CurrencyRecord } from "@/components/settings/CurrencySettings";
 import TelegramBotSettings from "@/components/settings/TelegramBotSettings";
+import TelegramLogo from "@/components/ui/TelegramLogo";
 import InvoiceDefaultsSettings, {
   EMPTY_INVOICE_SETTINGS,
   normalizeInvoiceSettings,
@@ -23,7 +24,7 @@ import InvoiceDefaultsSettings, {
 const SECTIONS: SettingsSection[] = [
   { id: "access", label: "Sign-in access", icon: Shield },
   { id: "currencies", label: "Currencies", icon: Coins },
-  { id: "telegram", label: "Telegram bot", icon: Bot },
+  { id: "telegram", label: "Telegram bot", icon: TelegramLogo },
   { id: "invoices", label: "Invoice defaults", icon: FileText },
 ];
 

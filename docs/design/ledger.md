@@ -387,9 +387,12 @@ truncate a number (truncate the label instead). Foreign amounts: original first,
 lucide-react only, `strokeWidth={ICON_STROKE}` (1.5; never a literal), 16–20px (13–15px inside captions/chips), in a text colour
 (`ink-2` / `ink-3`), never the accent for decoration; AI auto-fill is marked with `ScanText`, never a sparkle,
 `aria-hidden="true"` when next to text, `IconButton` with `aria-label` when alone. One icon per meaning:
-use the nav icons from `nav.ts` for sections and `CategoryGlyph` for categories. The one exception to lucide and ink:
-the Telegram logo (`TelegramLogo` in `SourceMark`), a brand mark for an external channel, drawn in the `telegram`
-token (darkened in light mode to keep ≥ 3:1 on rows, selected rows included), never a raw hex.
+use the nav icons from `nav.ts` for sections and `CategoryGlyph` for categories. The one exception to lucide:
+Telegram is always its logo, `TelegramLogo` (`@/components/ui/TelegramLogo`), never `Send` or `Bot`. It is typed as a
+`LucideIcon`, so it goes straight into `icon` props (the profile's Link Telegram button, the settings section and its
+Connect bot button, the sign-in page's facts), where it takes the text colour like any icon. Only the expense source
+mark (`SourceMark`) paints it in the `telegram` token (darkened in light mode to keep ≥ 3:1 on rows, selected rows
+included), never a raw hex.
 
 ## Do / don't
 

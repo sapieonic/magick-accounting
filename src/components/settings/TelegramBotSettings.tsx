@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
-import { AlertTriangle, Bot, ExternalLink, RefreshCw, Unplug } from "lucide-react";
+import { AlertTriangle, ExternalLink, RefreshCw, Unplug } from "lucide-react";
+import TelegramLogo from "@/components/ui/TelegramLogo";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
 import Spinner from "@/components/ui/Spinner";
@@ -263,7 +264,7 @@ export default function TelegramBotSettings({ id = "telegram" }: { id?: string }
                   Cancel
                 </Button>
               )}
-              <Button type="submit" icon={Bot} loading={saving}>
+              <Button type="submit" icon={TelegramLogo} loading={saving}>
                 {view.configured ? "Reconnect" : "Connect bot"}
               </Button>
             </div>
