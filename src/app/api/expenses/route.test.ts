@@ -277,6 +277,7 @@ describe("POST /api/expenses approval", () => {
     expect(createdExpense()).toEqual(
       expect.objectContaining({
         createdBy: userId,
+        source: "portal",
         approvalStatus: "pending",
         reviewedBy: null,
         reviewedAt: null,

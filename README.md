@@ -460,6 +460,7 @@ npm run build     # Production build (also type-checks)
 npm run start     # Start production server
 npm test          # Vitest (backend + UI suites)
 npm run migrate:assets # Backfill asset allocation/index data before first asset-feature deploy
+npm run migrate:expense-source # Record portal/Telegram source on older expenses where it can be told
 npm run lint      # next lint; no ESLint config is committed, so this opens setup
 ```
 

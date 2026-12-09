@@ -1,0 +1,51 @@
+// Records where older expenses were added (`source`: "portal" or "telegram")
+// for the ones it can tell. New expenses get it when they're created; this
+// only fills documents that have none, and is safe to run again.
+//
+//   telegram: a saved Telegram draft still points at it (drafts are kept 30
+//             days after saving), or it kept the bot's default title.
+//   portal:   created before a Telegram bot was ever connected, so it can't
+//             have come from Telegram.
+//
+// Anything else stays without a source and shows no mark in the list.
+import { loadEnvConfig } from "@next/env";
+import mongoose from "mongoose";
+
+loadEnvConfig(process.cwd());
+const uri = process.env.MONGODB_URI;
+if (!uri) throw new Error("MONGODB_URI environment variable is required");
+
+const TELEGRAM_DEFAULT_TITLE = "Expense via Telegram";
+
+await mongoose.connect(uri, { bufferCommands: false, autoIndex: false });
+try {
+  const db = mongoose.connection.db;
+  if (!db) throw new Error("MongoDB connection is unavailable");
+  const expenses = db.collection("expenses");
+  const drafts = db.collection("telegramdrafts");
+  const settings = db.collection("telegramsettings");
+  const missing = { source: { $exists: false } };
+
+  const savedDraftExpenses = await drafts.distinct("expense", { status: "saved", expense: { $ne: null } });
+  const telegram = await expenses.updateMany(
+    {
+      ...missing,
+      $or: [{ _id: { $in: savedDraftExpenses } }, { title: TELEGRAM_DEFAULT_TITLE }],
+    },
+    { $set: { source: "telegram" } }
+  );
+
+  const [firstBot] = await settings.find({}).sort({ createdAt: 1 }).limit(1).toArray();
+  const portalFilter = firstBot?.createdAt
+    ? { ...missing, createdAt: { $lt: firstBot.createdAt } }
+    : missing;
+  const portal = await expenses.updateMany(portalFilter, { $set: { source: "portal" } });
+
+  const unknown = await expenses.countDocuments(missing);
+  console.log(
+    `Expense source backfilled: ${telegram.modifiedCount} from Telegram, ${portal.modifiedCount} from the portal, ` +
+      `${unknown} left unknown.`
+  );
+} finally {
+  await mongoose.disconnect();
+}

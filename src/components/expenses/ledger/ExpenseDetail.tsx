@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
+  AppWindow,
   Building2,
   Calendar,
   Check,
@@ -38,6 +39,7 @@ import {
   type Role,
 } from "@/lib/approval";
 import { formatCurrency } from "@/lib/currency";
+import { expenseSourceLabel } from "@/lib/expense";
 import { payerName } from "@/lib/expense-csv";
 import { travelTypeLabel } from "@/lib/trip";
 import { useToast } from "@/components/ui/Toast";
@@ -58,6 +60,7 @@ import {
 } from "@/components/approvals/approval-format";
 import ApprovalBadge from "@/components/expenses/ApprovalBadge";
 import PaymentMark from "@/components/expenses/ledger/PaymentMark";
+import SourceMark from "@/components/expenses/ledger/SourceMark";
 import { conversionNote, expenseDate, isImageFile, paymentSourceDetail } from "@/components/expenses/ledger/format";
 import { deleteOffer } from "@/components/expenses/review-status";
 import type { ExpenseListItem } from "@/types/expense";
@@ -502,6 +505,8 @@ export default function ExpenseDetail({
   const showEdit = modifiable && !ownerCanResubmit;
   const showRemove = modifiable && Boolean(onRemoveFromTrip);
 
+  const sourceLabel = expenseSourceLabel(expense.source);
+
   const items: DetailItem[] = [
     ...(status === "approved" ? [{ label: "Approval", icon: CircleCheck, value: <ApprovedValue expense={expense} /> }] : []),
     ...(!showHeader && conversion ? [{ label: "Converted", icon: ArrowLeftRight, value: <span className="num text-xs">{conversion}</span> }] : []),
@@ -516,6 +521,20 @@ export default function ExpenseDetail({
     },
     { label: "Department", icon: Building2, value: expense.department?.name },
     { label: "Submitted by", icon: User, value: expense.createdBy?.name },
+    ...(sourceLabel
+      ? [
+          {
+            label: "Added via",
+            icon: AppWindow,
+            value: (
+              <span className="inline-flex items-center gap-1.5">
+                <SourceMark source={expense.source} decorative />
+                {expense.source === "telegram" ? "Telegram" : "Portal"}
+              </span>
+            ),
+          },
+        ]
+      : []),
     { label: "Paid from", icon: Wallet, value: <PaidFrom expense={expense} /> },
     ...(trip
       ? [

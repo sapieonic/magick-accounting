@@ -50,6 +50,7 @@ describe("Expense approval fields", () => {
     const expense = new Expense({
       ...valid(),
       approvalStatus: "pending",
+      source: "portal",
       approvalHistory: [{ action: "submitted", by, at: new Date(), note: null }],
     });
 
@@ -76,5 +77,36 @@ describe("Expense approval fields", () => {
     expect(errors.approvalStatus?.kind).toBe("enum");
     expect(errors.rejectionReason?.kind).toBe("maxlength");
     expect(errors["approvalHistory.0.action"]?.kind).toBe("enum");
+  });
+});
+
+describe("Expense source", () => {
+  const valid = () => ({
+    title: "Taxi",
+    amount: 100,
+    category: new mongoose.Types.ObjectId(),
+    department: new mongoose.Types.ObjectId(),
+    date: new Date("2026-11-01"),
+    createdBy: new mongoose.Types.ObjectId(),
+    approvalStatus: "approved",
+  });
+
+  it("requires where a new expense was added instead of defaulting it", () => {
+    const expense = new Expense(valid());
+
+    expect(expense.source).toBeUndefined();
+    expect(expense.validateSync()?.errors.source?.kind).toBe("required");
+  });
+
+  it("accepts the portal and Telegram and rejects anything else", () => {
+    expect(new Expense({ ...valid(), source: "portal" }).validateSync()).toBeUndefined();
+    expect(new Expense({ ...valid(), source: "telegram" }).validateSync()).toBeUndefined();
+    expect(new Expense({ ...valid(), source: "email" }).validateSync()?.errors.source?.kind).toBe("enum");
+  });
+
+  it("doesn't require one on documents written before it was recorded", () => {
+    const legacy = Expense.hydrate({ _id: new mongoose.Types.ObjectId(), ...valid() });
+
+    expect(legacy.validateSync()?.errors.source).toBeUndefined();
   });
 });

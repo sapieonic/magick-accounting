@@ -223,6 +223,33 @@ describe("ExpenseRow", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
+  it("marks where the expense was added: Telegram or the portal", () => {
+    const { onSelect, rerender } = renderRow({ expense: makeExpense({ source: "telegram" }) });
+    const telegram = screen.getByRole("img", { name: "Added via Telegram" });
+    expect(telegram).toHaveAttribute("title", "Added via Telegram");
+    expect(telegram.querySelector("svg")).not.toBeNull();
+    // Above the row's click layer so its name shows on hover; a click still opens the row.
+    expect(telegram.parentElement).toHaveClass("relative", "z-10");
+    fireEvent.click(telegram);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+
+    rerender(<ExpenseRow expense={makeExpense({ source: "portal" })} selected={false} onSelect={onSelect} editHref="/edit" />);
+    expect(screen.getByRole("img", { name: "Added in the portal" })).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "Added via Telegram" })).not.toBeInTheDocument();
+  });
+
+  it("shows no source mark on older expenses that never recorded one", () => {
+    renderRow({ expense: makeExpense({ source: undefined }) });
+    expect(screen.queryByRole("img", { name: /^Added / })).not.toBeInTheDocument();
+  });
+
+  it("names the source in the open detail", () => {
+    renderRow({ expense: makeExpense({ source: "telegram" }), selected: true });
+    const detail = document.getElementById("expense-detail-exp-1")!;
+    expect(within(detail).getByText("Added via")).toBeInTheDocument();
+    expect(within(detail).getByText("Telegram")).toBeInTheDocument();
+  });
+
   it("keeps the hover toolbar out of reach until it shows, and off hover-less screens", () => {
     renderRow({ onDelete: vi.fn() });
     const toolbar = screen.getByTestId("row-actions");

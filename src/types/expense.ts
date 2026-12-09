@@ -1,5 +1,5 @@
 import type { ApprovalHistoryAction, ApprovalStatus } from "@/lib/approval";
-import type { PaymentSource } from "@/lib/expense";
+import type { ExpenseSource, PaymentSource } from "@/lib/expense";
 import type { ExpensePaymentEntry } from "@/lib/expense-csv";
 import type { TravelType } from "@/lib/trip";
 
@@ -24,6 +24,8 @@ export interface ExpenseListItem {
   category: { _id: string; name: string };
   department: { _id: string; name: string };
   createdBy: { _id: string; name: string; email: string; photoURL?: string };
+  /** Where it was added; missing on older expenses whose source isn't known. */
+  source?: ExpenseSource | null;
   /** Populated as `{ _id, name }`; `null` when the expense is in no trip. */
   trip?: { _id: string; name: string } | null;
   travelType?: TravelType | null;

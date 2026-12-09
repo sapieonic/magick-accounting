@@ -180,6 +180,7 @@ export async function POST(req: NextRequest) {
             trip,
             travelType: trip ? travelType : null,
             createdBy: authResult._id,
+            source: "portal",
             ...approvalFields,
           },
         ],

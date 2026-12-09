@@ -697,6 +697,7 @@ describe("createExpenseFromDraft", () => {
     expect(Expense.create).toHaveBeenLastCalledWith(
       expect.objectContaining({
         createdBy: USER_ID,
+        source: "telegram",
         approvalStatus: "pending",
         reviewedBy: null,
         approvalHistory: [{ action: "submitted", by: String(USER_ID), at: expect.any(Date), note: null }],
