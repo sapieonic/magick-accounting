@@ -276,7 +276,11 @@ Who may review: admins (`canReviewExpense(viewer, expense)`), never their own ex
 the notice above instead of Approve / Reject…; in the queue it has no checkbox (`RowSelection.unavailable`), says
 "yours — another admin reviews it" in the sub-line, gets no phone strip, and A / R / X on it explain why in a toast.
 
-`ExpenseRow` (`@/components/expenses/ledger/ExpenseRow`): the approval badge sits first in the sub-line. `variant="review"`
+`ExpenseRow` (`@/components/expenses/ledger/ExpenseRow`): the approval badge sits first in the sub-line, then the
+payment mark (`PaymentMark`: building = company, wallet = pocket, both = split) and the source mark (`SourceMark`: the
+Telegram logo for an expense saved through the bot, a ringed `Monitor` chip for one added in the portal, nothing for an
+older expense whose source wasn't recorded), each `role="img"` with a tooltip, `relative z-10` so a click still opens
+the row; the detail repeats the source as "Added via" with the mark decorative. `variant="review"`
 (the review queue) adds "submitted {relative}" to the sub-line, drops the badge (every row there is pending), and with
 `selection?: { checked, onToggle, label, keyShortcut?, unavailable? }` a leading checkbox column: an sr-only native
 checkbox named "Select {title}, {amount}" in a 44px `<label>` with the `Checkbox` visual, `relative z-10` above the row's
@@ -383,7 +387,9 @@ truncate a number (truncate the label instead). Foreign amounts: original first,
 lucide-react only, `strokeWidth={ICON_STROKE}` (1.5; never a literal), 16–20px (13–15px inside captions/chips), in a text colour
 (`ink-2` / `ink-3`), never the accent for decoration; AI auto-fill is marked with `ScanText`, never a sparkle,
 `aria-hidden="true"` when next to text, `IconButton` with `aria-label` when alone. One icon per meaning:
-use the nav icons from `nav.ts` for sections and `CategoryGlyph` for categories.
+use the nav icons from `nav.ts` for sections and `CategoryGlyph` for categories. The one exception to lucide and ink:
+the Telegram logo (`TelegramLogo` in `SourceMark`), a brand mark for an external channel, drawn in the `telegram`
+token (darkened in light mode to keep ≥ 3:1 on rows, selected rows included), never a raw hex.
 
 ## Do / don't
 

@@ -3,7 +3,9 @@
 // only fills documents that have none, and is safe to run again.
 //
 //   telegram: a saved Telegram draft still points at it (drafts are kept 30
-//             days after saving), or it kept the bot's default title.
+//             days after saving), it kept the bot's default title, or its
+//             receipt has the name the bot gives photos and unnamed files
+//             (`telegram-photo-<date>.jpg`, `telegram-receipt-<date>.<ext>`).
 //   portal:   created before a Telegram bot was ever connected, so it can't
 //             have come from Telegram.
 //
@@ -16,6 +18,8 @@ const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI environment variable is required");
 
 const TELEGRAM_DEFAULT_TITLE = "Expense via Telegram";
+// The receipt names src/lib/telegram-bot.ts makes up when Telegram sends none.
+const TELEGRAM_RECEIPT_NAME = /^telegram-(photo|receipt)-\d{4}-\d{2}-\d{2}\.[a-z]+$/;
 
 await mongoose.connect(uri, { bufferCommands: false, autoIndex: false });
 try {
@@ -30,7 +34,11 @@ try {
   const telegram = await expenses.updateMany(
     {
       ...missing,
-      $or: [{ _id: { $in: savedDraftExpenses } }, { title: TELEGRAM_DEFAULT_TITLE }],
+      $or: [
+        { _id: { $in: savedDraftExpenses } },
+        { title: TELEGRAM_DEFAULT_TITLE },
+        { receiptFilename: TELEGRAM_RECEIPT_NAME },
+      ],
     },
     { $set: { source: "telegram" } }
   );

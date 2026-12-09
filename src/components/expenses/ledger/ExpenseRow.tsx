@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Luggage, Package, Paperclip, Pencil, Trash2, Unlink } from "lucide-react";
 import { formatBaseCurrency, formatCurrency } from "@/lib/currency";
 import { NOT_IN_TOTALS_SR, effectiveApprovalStatus } from "@/lib/approval";
+import { isExpenseSource } from "@/lib/expense";
 import { travelTypeLabel } from "@/lib/trip";
 import { IconButton } from "@/components/ui/Button";
 import CategoryGlyph from "@/components/ui/CategoryGlyph";
@@ -322,7 +323,7 @@ export default function ExpenseRow({
             <span className="relative z-10 inline-flex shrink-0 cursor-pointer" onClick={onSelect}>
               <PaymentMark expense={expense} />
             </span>
-            {expense.source && (
+            {isExpenseSource(expense.source) && (
               <span className="relative z-10 inline-flex shrink-0 cursor-pointer" onClick={onSelect}>
                 <SourceMark source={expense.source} />
               </span>

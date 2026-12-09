@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
-  AppWindow,
   Building2,
   Calendar,
   Check,
@@ -14,6 +13,7 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
+  LogIn,
   Lock,
   Luggage,
   Package,
@@ -39,7 +39,7 @@ import {
   type Role,
 } from "@/lib/approval";
 import { formatCurrency } from "@/lib/currency";
-import { expenseSourceLabel } from "@/lib/expense";
+import { EXPENSE_SOURCE_NAMES, isExpenseSource } from "@/lib/expense";
 import { payerName } from "@/lib/expense-csv";
 import { travelTypeLabel } from "@/lib/trip";
 import { useToast } from "@/components/ui/Toast";
@@ -505,8 +505,6 @@ export default function ExpenseDetail({
   const showEdit = modifiable && !ownerCanResubmit;
   const showRemove = modifiable && Boolean(onRemoveFromTrip);
 
-  const sourceLabel = expenseSourceLabel(expense.source);
-
   const items: DetailItem[] = [
     ...(status === "approved" ? [{ label: "Approval", icon: CircleCheck, value: <ApprovedValue expense={expense} /> }] : []),
     ...(!showHeader && conversion ? [{ label: "Converted", icon: ArrowLeftRight, value: <span className="num text-xs">{conversion}</span> }] : []),
@@ -521,15 +519,15 @@ export default function ExpenseDetail({
     },
     { label: "Department", icon: Building2, value: expense.department?.name },
     { label: "Submitted by", icon: User, value: expense.createdBy?.name },
-    ...(sourceLabel
+    ...(isExpenseSource(expense.source)
       ? [
           {
             label: "Added via",
-            icon: AppWindow,
+            icon: LogIn,
             value: (
               <span className="inline-flex items-center gap-1.5">
                 <SourceMark source={expense.source} decorative />
-                {expense.source === "telegram" ? "Telegram" : "Portal"}
+                {EXPENSE_SOURCE_NAMES[expense.source]}
               </span>
             ),
           },

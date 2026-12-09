@@ -25,6 +25,7 @@ Single-tenant by design — one organization per deployment.
 - Attach receipt files (JPEG, PNG, WebP, PDF up to 10MB)
 - Assign expenses to departments and categories
 - Search and filter by department, category, or keyword
+- Each expense shows where it was added: a Telegram logo for ones saved through the bot, a portal mark for ones added in the app (in the list and the expense's details)
 - Responsive table view (desktop) and card view (mobile)
 
 ### Expense Approvals
@@ -484,6 +485,8 @@ The app can be deployed to any platform that supports Next.js:
 Set all environment variables from `.env.example` in your deployment platform.
 
 Expense approvals need no migration: expenses saved before approvals existed have no status and count as approved. The Expense model declares a new index for the status filter (`approvalStatus`, then the list's sort keys); Mongoose builds it on startup while `autoIndex` is on (the default). If your deployment turns `autoIndex` off, create it yourself, e.g. `db.expenses.createIndex({ approvalStatus: 1, date: -1, createdAt: -1, _id: -1 })`.
+
+Where an expense was added (portal or Telegram) is recorded from this release on; older expenses show no mark. Optionally run `npm run migrate:expense-source` once to fill it in where it can be told (expenses created before a bot was first connected are marked as portal; ones with a saved bot draft, the bot's default title or a receipt named by the bot as Telegram). It only sets the missing field, so it is safe to run again and needs no maintenance window.
 
 If you use the Telegram bot, connect it from the deployed app (see [Set up the Telegram bot](#7-set-up-the-telegram-bot-optional)), and use a separate bot for each environment.
 

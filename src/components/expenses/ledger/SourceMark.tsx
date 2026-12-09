@@ -29,7 +29,7 @@ export default function SourceMark({
   decorative = false,
   className,
 }: {
-  source: ExpenseSource | null | undefined;
+  source: ExpenseSource | string | null | undefined;
   /** The words beside it already name the source, so the mark stays visual. */
   decorative?: boolean;
   className?: string;
@@ -46,13 +46,14 @@ export default function SourceMark({
       data-source={source}
       className={cn(
         "inline-flex size-4 shrink-0 items-center justify-center",
-        // Telegram keeps its own blue so the logo reads at a glance; the portal
-        // mark is a neutral chip like the company payment mark.
-        telegram ? "text-[#229ED9]" : "rounded-full bg-sunk text-ink-2 ring-1 ring-inset ring-rule",
+        // Telegram keeps its brand blue (the `telegram` token, darkened in light
+        // mode for contrast) so the logo reads at a glance; the portal mark is
+        // a neutral chip like the company payment mark.
+        telegram ? "text-telegram" : "rounded-full bg-sunk text-ink-2 ring-1 ring-inset ring-rule",
         className
       )}
     >
-      {telegram ? <TelegramLogo size={14} /> : <Monitor aria-hidden="true" size={11} strokeWidth={ICON_STROKE} />}
+      {telegram ? <TelegramLogo size={14} /> : <Monitor aria-hidden="true" size={12} strokeWidth={ICON_STROKE} />}
     </span>
   );
 }

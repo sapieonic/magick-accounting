@@ -8,6 +8,10 @@ import {
   canModifyExpense,
   canViewExpense,
   companyBaseExpr,
+  EXPENSE_SOURCE_NAMES,
+  EXPENSE_SOURCES,
+  expenseSourceLabel,
+  isExpenseSource,
   getPaymentBreakdown,
   getPaymentEntriesError,
   MAX_PAYMENT_ENTRIES,
@@ -1101,5 +1105,22 @@ describe("payer crediting — every implementation agrees on edge cases", () => 
         visible: [A, B, C],
       });
     });
+  });
+});
+
+describe("expense source", () => {
+  it("labels the portal and Telegram, and every known source has a name", () => {
+    expect(expenseSourceLabel("portal")).toBe("Added in the portal");
+    expect(expenseSourceLabel("telegram")).toBe("Added via Telegram");
+    for (const source of EXPENSE_SOURCES) expect(EXPENSE_SOURCE_NAMES[source]).toBeTruthy();
+  });
+
+  it("treats a missing or unknown source as unrecorded", () => {
+    for (const value of [undefined, null, "", "email", 1]) {
+      expect(expenseSourceLabel(value)).toBeNull();
+      expect(isExpenseSource(value)).toBe(false);
+    }
+    expect(isExpenseSource("portal")).toBe(true);
+    expect(isExpenseSource("telegram")).toBe(true);
   });
 });

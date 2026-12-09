@@ -37,6 +37,8 @@ const config: Config = {
           line: v("rail-line"),
         },
         pocket: v("pocket"),
+        // The Telegram brand mark (SourceMark); the one brand colour.
+        telegram: v("telegram"),
         // `amber` keeps Tailwind's default 50–950 scale (deep-merged);
         // DEFAULT and `soft` are the Ledger pocket/owed tokens.
         amber: {

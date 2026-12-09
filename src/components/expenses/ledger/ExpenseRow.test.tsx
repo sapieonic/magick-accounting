@@ -238,16 +238,39 @@ describe("ExpenseRow", () => {
     expect(screen.queryByRole("img", { name: "Added via Telegram" })).not.toBeInTheDocument();
   });
 
-  it("shows no source mark on older expenses that never recorded one", () => {
-    renderRow({ expense: makeExpense({ source: undefined }) });
+  it("shows no source mark, and leaves no empty slot, when the source is missing or unknown", () => {
+    const { container, rerender, onSelect } = renderRow({ expense: makeExpense({ source: undefined }) });
     expect(screen.queryByRole("img", { name: /^Added / })).not.toBeInTheDocument();
+    const wrappers = () => container.querySelectorAll("span.relative.z-10.cursor-pointer").length;
+    // Only the payment chip's wrapper.
+    expect(wrappers()).toBe(1);
+
+    // A source a newer server knows and this build doesn't.
+    const unknown = makeExpense({ source: "email" as never });
+    rerender(<ExpenseRow expense={unknown} selected={false} onSelect={onSelect} editHref="/edit" />);
+    expect(screen.queryByRole("img", { name: /^Added / })).not.toBeInTheDocument();
+    expect(wrappers()).toBe(1);
   });
 
-  it("names the source in the open detail", () => {
-    renderRow({ expense: makeExpense({ source: "telegram" }), selected: true });
-    const detail = document.getElementById("expense-detail-exp-1")!;
+  it("names the source in the open detail, with the mark there only decorative", () => {
+    const { rerender, onSelect } = renderRow({ expense: makeExpense({ source: "telegram" }), selected: true });
+    let detail = document.getElementById("expense-detail-exp-1")!;
     expect(within(detail).getByText("Added via")).toBeInTheDocument();
     expect(within(detail).getByText("Telegram")).toBeInTheDocument();
+    const mark = detail.querySelector('[data-source="telegram"]')!;
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    expect(mark).not.toHaveAttribute("role");
+
+    rerender(<ExpenseRow expense={makeExpense({ source: "portal" })} selected onSelect={onSelect} editHref="/edit" />);
+    detail = document.getElementById("expense-detail-exp-1")!;
+    expect(within(detail).getByText("Portal")).toBeInTheDocument();
+    expect(detail.querySelector('[data-source="portal"]')).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("leaves the Added via line out of the detail when the source isn't recorded", () => {
+    renderRow({ expense: makeExpense({ source: undefined }), selected: true });
+    const detail = document.getElementById("expense-detail-exp-1")!;
+    expect(within(detail).queryByText("Added via")).not.toBeInTheDocument();
   });
 
   it("keeps the hover toolbar out of reach until it shows, and off hover-less screens", () => {
