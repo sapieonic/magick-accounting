@@ -10,6 +10,32 @@ export type PaymentEntrySource = "pocket" | "company";
 
 export const PAYMENT_ENTRY_SOURCES: PaymentEntrySource[] = ["pocket", "company"];
 
+/** Where an expense was added: the web app, or the Telegram bot. */
+export type ExpenseSource = "portal" | "telegram";
+
+export const EXPENSE_SOURCES: ExpenseSource[] = ["portal", "telegram"];
+
+/** Each source's display name. */
+export const EXPENSE_SOURCE_NAMES: Record<ExpenseSource, string> = {
+  portal: "Portal",
+  telegram: "Telegram",
+};
+
+/** Whether `value` is a source this build knows (a newer server may send others). */
+export function isExpenseSource(value: unknown): value is ExpenseSource {
+  return typeof value === "string" && (EXPENSE_SOURCES as string[]).includes(value);
+}
+
+/**
+ * How an expense's source reads in the UI; `null` for documents from before
+ * it was recorded (or a source this build doesn't know), which show no mark.
+ */
+export function expenseSourceLabel(source: unknown): string | null {
+  if (source === "telegram") return "Added via Telegram";
+  if (source === "portal") return "Added in the portal";
+  return null;
+}
+
 /** One person's part of an expense paid by several people, in the expense's currency. */
 export interface PaymentEntry {
   paidBy: string;

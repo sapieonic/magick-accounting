@@ -35,6 +35,7 @@
     --overlay: 12 12 11; /* dialog / drawer backdrop, used with /alpha */
     --amber: 143 69 5; /* #8F4505  text */
     --pocket: 217 138 43; /* #D98A2B  fill */
+    --telegram: 26 134 190; /* #1A86BE  Telegram mark; >= 3.4:1 on surface, hover and the selected row */
     --amber-soft: 248 236 220; /* #F8ECDC */
     --success: 30 112 64; /* #1E7040 */
     --success-soft: 224 241 229; /* #E0F1E5 */
@@ -88,6 +89,7 @@
     --overlay: 0 0 0; /* black: the page is already near-black, so a tinted backdrop wouldn't show */
     --amber: 240 168 96; /* #F0A860 */
     --pocket: 228 156 84; /* #E49C54 */
+    --telegram: 34 158 217; /* #229ED9  Telegram blue; >= 4.7:1 on surface and the selected row */
     --amber-soft: 56 39 21; /* #382715 */
     --success: 110 200 140;
     --success-soft: 21 46 30;

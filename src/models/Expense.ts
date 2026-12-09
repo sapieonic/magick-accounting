@@ -1,7 +1,9 @@
 import mongoose, { Schema, Document } from "mongoose";
 import {
+  EXPENSE_SOURCES,
   PAYMENT_ENTRY_SOURCES,
   PAYMENT_SOURCES,
+  type ExpenseSource,
   type PaymentEntrySource,
   type PaymentSource,
 } from "@/lib/expense";
@@ -53,6 +55,8 @@ export interface IExpense extends Document {
   trip?: mongoose.Types.ObjectId | null;
   travelType?: TravelType | null;
   createdBy: mongoose.Types.ObjectId;
+  /** Where it was added; missing on documents written before it was recorded. */
+  source?: ExpenseSource;
   /** Missing on documents written before approvals existed; those count as approved. */
   approvalStatus?: ApprovalStatus;
   reviewedBy?: mongoose.Types.ObjectId | null;
@@ -125,6 +129,17 @@ const ExpenseSchema = new Schema<IExpense>(
     trip: { type: Schema.Types.ObjectId, ref: "Trip", default: null },
     travelType: { type: String, enum: TRAVEL_TYPES, default: null },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    // Where the expense was added (the portal or the Telegram bot). Like
+    // approvalStatus, required only on new documents and without a default, so
+    // a creation path can't forget it; older documents may have none
+    // (`npm run migrate:expense-source` fills in what it can tell).
+    source: {
+      type: String,
+      enum: EXPENSE_SOURCES,
+      required: function (this: { isNew?: boolean } | undefined) {
+        return this?.isNew === true;
+      },
+    },
     // Approval (see src/lib/approval.ts). No default on purpose: every new
     // expense must be given a status by its creation path
     // (`creationApprovalFields`), while documents written before approvals

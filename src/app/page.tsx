@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert, ScanText, Send, Wallet, type LucideIcon } from "lucide-react";
+import { CircleAlert, ScanText, Wallet, type LucideIcon } from "lucide-react";
+import TelegramLogo from "@/components/ui/TelegramLogo";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
 import Spinner from "@/components/ui/Spinner";
@@ -23,7 +24,7 @@ const FACTS: { icon: LucideIcon; title: string; text: string }[] = [
     text: "Every expense records who paid, so what is owed back is never a guess.",
   },
   {
-    icon: Send,
+    icon: TelegramLogo,
     title: "Telegram on the go",
     text: "Send a receipt to the bot from your phone and save it as an expense.",
   },

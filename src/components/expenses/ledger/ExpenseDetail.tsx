@@ -13,6 +13,7 @@ import {
   Download,
   FileText,
   Image as ImageIcon,
+  LogIn,
   Lock,
   Luggage,
   Package,
@@ -38,6 +39,7 @@ import {
   type Role,
 } from "@/lib/approval";
 import { formatCurrency } from "@/lib/currency";
+import { EXPENSE_SOURCE_NAMES, isExpenseSource } from "@/lib/expense";
 import { payerName } from "@/lib/expense-csv";
 import { travelTypeLabel } from "@/lib/trip";
 import { useToast } from "@/components/ui/Toast";
@@ -58,6 +60,7 @@ import {
 } from "@/components/approvals/approval-format";
 import ApprovalBadge from "@/components/expenses/ApprovalBadge";
 import PaymentMark from "@/components/expenses/ledger/PaymentMark";
+import SourceMark from "@/components/expenses/ledger/SourceMark";
 import { conversionNote, expenseDate, isImageFile, paymentSourceDetail } from "@/components/expenses/ledger/format";
 import { deleteOffer } from "@/components/expenses/review-status";
 import type { ExpenseListItem } from "@/types/expense";
@@ -516,6 +519,20 @@ export default function ExpenseDetail({
     },
     { label: "Department", icon: Building2, value: expense.department?.name },
     { label: "Submitted by", icon: User, value: expense.createdBy?.name },
+    ...(isExpenseSource(expense.source)
+      ? [
+          {
+            label: "Added via",
+            icon: LogIn,
+            value: (
+              <span className="inline-flex items-center gap-1.5">
+                <SourceMark source={expense.source} decorative />
+                {EXPENSE_SOURCE_NAMES[expense.source]}
+              </span>
+            ),
+          },
+        ]
+      : []),
     { label: "Paid from", icon: Wallet, value: <PaidFrom expense={expense} /> },
     ...(trip
       ? [

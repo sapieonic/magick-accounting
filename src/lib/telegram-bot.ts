@@ -934,6 +934,7 @@ export async function createExpenseFromDraft(
     trip: null,
     travelType: null,
     createdBy: creator._id,
+    source: "telegram",
     ...approvalFields,
   });
   return { id: expense._id, approvalStatus: approvalFields.approvalStatus };

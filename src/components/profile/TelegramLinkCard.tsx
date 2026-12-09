@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { Send, ExternalLink, Unlink, Camera, FileText, Forward } from "lucide-react";
+import { ExternalLink, Unlink, Camera, FileText, Forward } from "lucide-react";
+import TelegramLogo from "@/components/ui/TelegramLogo";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -214,7 +215,7 @@ export default function TelegramLinkCard({ isAdmin }: { isAdmin: boolean }) {
             Link your Telegram account to <span className="font-medium text-ink">@{status.botUsername}</span>, then
             send it receipts from your phone.
           </p>
-          <Button icon={Send} loading={creating} onClick={startLink}>
+          <Button icon={TelegramLogo} loading={creating} onClick={startLink}>
             Link Telegram
           </Button>
         </div>

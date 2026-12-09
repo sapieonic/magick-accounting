@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Luggage, Package, Paperclip, Pencil, Trash2, Unlink } from "lucide-react";
 import { formatBaseCurrency, formatCurrency } from "@/lib/currency";
 import { NOT_IN_TOTALS_SR, effectiveApprovalStatus } from "@/lib/approval";
+import { isExpenseSource } from "@/lib/expense";
 import { travelTypeLabel } from "@/lib/trip";
 import { IconButton } from "@/components/ui/Button";
 import CategoryGlyph from "@/components/ui/CategoryGlyph";
@@ -14,6 +15,7 @@ import { ledgerPad, peerFocusRing, rowClass, rowSelectedClass, target24, transit
 import { TravelGlyph } from "@/components/trips/TravelTypeIcon";
 import ExpenseDetail, { type ExpenseActions } from "@/components/expenses/ledger/ExpenseDetail";
 import PaymentMark from "@/components/expenses/ledger/PaymentMark";
+import SourceMark from "@/components/expenses/ledger/SourceMark";
 import ApprovalBadge from "@/components/expenses/ApprovalBadge";
 import { relativeTime, submittedAt } from "@/components/approvals/approval-format";
 import { expenseDate, expensePayerSummary, isForeign } from "@/components/expenses/ledger/format";
@@ -195,7 +197,8 @@ interface ExpenseRowProps extends ExpenseActions {
 
 /**
  * One dense ledger row: glyph chip, title (with receipt and asset marks),
- * a sub-line with the payer and a payment-source chip, and the amount with
+ * a sub-line with the payer, a payment-source chip and where it was added
+ * (portal or Telegram), and the amount with
  * its INR equivalent. The title button covers the row; the chip sits above
  * that layer so its name can be read on hover. Quick actions appear on hover.
  */
@@ -320,6 +323,11 @@ export default function ExpenseRow({
             <span className="relative z-10 inline-flex shrink-0 cursor-pointer" onClick={onSelect}>
               <PaymentMark expense={expense} />
             </span>
+            {isExpenseSource(expense.source) && (
+              <span className="relative z-10 inline-flex shrink-0 cursor-pointer" onClick={onSelect}>
+                <SourceMark source={expense.source} />
+              </span>
+            )}
             <span className={cn("ell", layout.narrow)}>{narrowSubText}</span>
             <span className={cn("ell", layout.wide)}>{wideSub}</span>
           </span>
