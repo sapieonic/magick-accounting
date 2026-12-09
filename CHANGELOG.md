@@ -1,3 +1,10 @@
+# [1.19.0](https://github.com/sapieonic/magick-accounting/compare/v1.18.0...v1.19.0) (2026-12-09)
+
+
+### Features
+
+* show whether an expense was added in the portal or via Telegram ([#37](https://github.com/sapieonic/magick-accounting/issues/37)) ([b8ada83](https://github.com/sapieonic/magick-accounting/commit/b8ada833df331cc57c6392fb3f81258fcc9fb556)), closes [#1A86](https://github.com/sapieonic/magick-accounting/issues/1A86)
+
 # [1.18.0](https://github.com/sapieonic/magick-accounting/compare/v1.17.0...v1.18.0) (2026-12-04)
 
 
