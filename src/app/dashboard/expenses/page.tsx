@@ -87,7 +87,8 @@ interface ExpenseSummary {
   rejectedCount?: number;
   /**
    * The approved spend split by category (the viewer's share, largest first),
-   * adding up to `totalAmount`; `categoryId` is null for uncategorised ones.
+   * over every filter but the category one, so a picked category doesn't hide
+   * the others; `categoryId` is null for uncategorised ones.
    */
   byCategory?: CategorySpend[];
 }
@@ -145,11 +146,16 @@ function shiftByCategory(rows: CategorySpend[], expense: Expense, amount: number
   const index = rows.findIndex((row) => row.categoryId === id);
   if (index === -1) {
     if (sign < 0) return rows;
-    return [...rows, { categoryId: id, name: expense.category?.name ?? "Uncategorised", amount: roundMoney(amount), count: 1 }];
+    return [
+      ...rows,
+      { categoryId: id, name: expense.category?.name ?? "Uncategorised", amount: roundMoney(amount), count: amount !== 0 ? 1 : 0 },
+    ];
   }
+  // Like the server, count only expenses the viewer has a share in.
+  const step = amount !== 0 ? sign : 0;
   return rows.map((row, i) =>
     i === index
-      ? { ...row, amount: roundMoney(row.amount + sign * amount), count: Math.max(0, row.count + sign) }
+      ? { ...row, amount: roundMoney(row.amount + sign * amount), count: Math.max(0, row.count + step) }
       : row
   );
 }
@@ -968,12 +974,12 @@ export default function ExpensesPage() {
   const pendingCount = shownSummary.pendingCount ?? 0;
   const rejectedCount = shownSummary.rejectedCount ?? 0;
   const payerLabel = userName(filterPayer) ?? "this person";
-  // "Where it went": categories with approved spend left in them, while there's a total to share,
-  // largest first (an optimistic shift can add a category at the end, or reorder them).
-  const categoryShares =
-    shownSummary.totalAmount > 0
-      ? (shownSummary.byCategory ?? []).filter((row) => row.amount > 0).sort((a, b) => b.amount - a.amount)
-      : [];
+  // "Where it went": categories with approved spend left in them, largest first (an optimistic
+  // shift can add a category at the end, or reorder them). The split ignores the category filter,
+  // so shares are of its own total, not of `totalAmount` (which a picked category narrows).
+  const positiveCategories = (shownSummary.byCategory ?? []).filter((row) => row.amount > 0);
+  const categoryTotal = roundMoney(positiveCategories.reduce((sum, row) => sum + row.amount, 0));
+  const categoryShares = categoryTotal > 0 ? [...positiveCategories].sort((a, b) => b.amount - a.amount) : [];
 
   // The expense a link opened, when it isn't on the loaded pages: above the list, open.
   const pinnedBlock = pinnedShown && (
@@ -1115,7 +1121,7 @@ export default function ExpensesPage() {
         <div role="group" aria-label="Approved spend by category" className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="mr-1 text-sm text-ink-3">Where it went</span>
           {categoryShares.map((row) => {
-            const share = shareLabel(row.amount, shownSummary.totalAmount);
+            const share = shareLabel(row.amount, categoryTotal);
             // Uncategorised (no id) and deleted categories can't be filtered by.
             const filterable = row.categoryId != null && categories.some((c) => c._id === row.categoryId);
             const picked = filterable && filterCats.includes(row.categoryId!);
@@ -1132,7 +1138,13 @@ export default function ExpensesPage() {
                   )
                 }
                 aria-label={`${row.name}, ${share} of approved spend`}
-                title={picked ? `Stop filtering by ${row.name}` : `Show only ${row.name}`}
+                title={
+                  picked
+                    ? `Stop filtering by ${row.name}`
+                    : filterCats.length > 0
+                      ? `Also show ${row.name}`
+                      : `Show only ${row.name}`
+                }
               />
             ) : (
               <CategoryTile key={row.categoryId ?? "none"} name={row.name} categoryId={row.categoryId} share={share} />

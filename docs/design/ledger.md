@@ -39,7 +39,7 @@ below the page in light, near-black in dark. Its text and hover use the ordinary
 | Row hover / tints | `hover:bg-hover` · `bg-tint` (ink at 3.5% light / 4% dark) · `bg-tint-2` (6% / 8%) |
 | Pocket / owed (amber) | `text-amber` · `bg-pocket` (fill) · `bg-amber-soft` |
 | Status | `text-success bg-success-soft` · `text-danger bg-danger-soft` |
-| Chart bars | `bg-bar` (neutral) · `bg-accent` (the one bar that matters, always named in text too) · `bg-hatch` (month to date) |
+| Chart bars | `bg-bar` (neutral) · `bg-ink-2` / `bg-ink` (the one bar that matters: the peak month, a list's lead row; also named in text) · `bg-hatch` (month to date). Never pear: it is ~1.3:1 on the track |
 | Glyph tiles | `CategoryGlyph` / `TravelGlyph` / `AssetGlyph`, all on `glyphTileClass(size, muted?)` from `styles` (neutral `bg-sunk` with a `rule-2` hairline; the icon tells them apart, not colour) |
 | Radius | `rounded-control` (12px: inputs, icon buttons) · `rounded-stock` (16px: buttons) · `rounded-panel` (20px: panels) · `rounded-card` (24px: cards, the torn sheet) |
 | Motion | Tailwind's default transition is the one curve, `cubic-bezier(0.22, 1, 0.36, 1)`, at 140ms, so a bare `transition-colors` (or the `transition` helper) needs nothing else; keyframes use `theme(transitionTimingFunction.DEFAULT)`. Card-stock buttons (`.stock`) rise 2px on hover and press 3px on click with `translate`, never `scale`; ghost buttons press to `scale(0.98)` |
@@ -159,7 +159,7 @@ as `--form-footer-h` on `<html>` for fixed layers such as toasts; `role?` + `ari
 isn't a form's, as `BulkBar` does).
 
 `Checkbox` (`checked`, `partial?` for a "select all" dash, `className?`): the visual 16px box only
-(`border-control-line`; checked = accent fill + tick), `aria-hidden`. Use it wherever a checkbox shows: inside a
+(`border-control-line`; checked = pear fill, ink edge and tick), `aria-hidden`. Use it wherever a checkbox shows: inside a
 row that is itself the control (a listbox option), or beside an `sr-only` native `<input type="checkbox">` in a
 `<label>` row, which carries the state and focus (show focus on the row with `has-[:focus-visible]:`). Don't
 style a native checkbox with `accent-*` instead.
@@ -196,7 +196,7 @@ negative or non-finite amounts count as 0 in the bar and percentages.
 
 `RankedBar`: `label`, `amount` (formatted), `ratio` (0–1 bar fill; clamped, NaN = empty), `share?` (percent),
 `leading?` (e.g. `<CategoryGlyph />` or initials), `tone?: "lead" | "neutral" | "muted" | "pocket"` (unset, the
-largest row, ratio 1, is `lead` in the accent (named in its label, so the fill isn't the only cue) and the rest `neutral`; `muted` for a remainder row, `pocket` for owed money). The label
+largest row, ratio 1, is `lead` in ink and the rest `neutral`; `muted` for a remainder row, `pocket` for owed money). The label
 truncates; the share and amount never do.
 
 `SegmentedControl<T>`: `options: { value; label; icon? }[]`, `value`, `onChange`, required `aria-label`, `fullWidth?`,

@@ -60,7 +60,7 @@ export default function MonthlySpendPanel({ data }: { data: MonthPoint[] }) {
                       <span
                         className={cn(
                           "w-full max-w-[72px] rounded-t",
-                          isCurrent ? "bg-hatch" : isPeak ? "bg-accent" : "bg-bar"
+                          isCurrent ? "bg-hatch" : isPeak ? "bg-ink-2" : "bg-bar"
                         )}
                         style={{ height: `${max > 0 ? (m.total / max) * 100 : 0}%`, minHeight: m.total > 0 ? 2 : 0 }}
                       />

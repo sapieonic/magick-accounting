@@ -20,6 +20,7 @@ import {
   parseExpensePageParams,
   parsePaidByParam,
   toCategorySpend,
+  withoutCategoryFilter,
 } from "@/lib/expense-query";
 import { MAX_EXPENSE_PAGE, paidByFilter, payerSpendPipeline, visibleToUserFilter } from "@/lib/expense";
 import { APPROVED_MATCH, withApproved } from "@/lib/approval";
@@ -798,14 +799,28 @@ describe("expensePagination", () => {
   });
 });
 
+describe("withoutCategoryFilter", () => {
+  it("drops only the category condition", () => {
+    const filter = buildExpenseFilter(
+      new URLSearchParams("category=507f1f77bcf86cd799439011&department=507f1f77bcf86cd799439012&search=cab"),
+      { _id: new mongoose.Types.ObjectId(), role: "admin" } as AuthUser
+    );
+    expect(filter).toHaveProperty("category");
+    const rest = withoutCategoryFilter(filter);
+    expect(rest).not.toHaveProperty("category");
+    const { category: _c, ...expected } = filter;
+    expect(rest).toEqual(expected);
+  });
+});
+
 describe("toCategorySpend", () => {
-  it("adds up exactly to the rounded total when stored amounts are finer than a paisa", () => {
+  it("adds up exactly to its own rounded total when stored amounts are finer than a paisa", () => {
     // Two older foreign-currency expenses stored unrounded: ₹833.333 each.
     const rows = [
       { _id: new mongoose.Types.ObjectId(), name: "Travel", amount: 833.333, count: 1 },
       { _id: new mongoose.Types.ObjectId(), name: "Meals", amount: 833.333, count: 1 },
     ];
-    const spend = toCategorySpend(rows, 1666.67);
+    const spend = toCategorySpend(rows);
     expect(spend.map((row) => row.amount).reduce((a, b) => a + b, 0)).toBeCloseTo(1666.67, 10);
     expect(spend.map((row) => row.amount).sort()).toEqual([833.33, 833.34]);
   });
@@ -817,8 +832,7 @@ describe("toCategorySpend", () => {
         { _id: new mongoose.Types.ObjectId(), name: "Office", amount: 8500, count: 2 },
         { _id: new mongoose.Types.ObjectId(), name: "Empty", amount: 0, count: 1 },
         { _id: new mongoose.Types.ObjectId(), name: null, amount: 10, count: 1 },
-      ],
-      8760.25
+      ]
     );
     expect(spend.map(({ name, amount }) => [name, amount])).toEqual([
       ["Office", 8500],

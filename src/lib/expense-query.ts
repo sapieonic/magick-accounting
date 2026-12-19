@@ -213,10 +213,21 @@ export const DELETED_CATEGORY_LABEL = "Deleted category";
 const CATEGORY_COLLECTION = "categories";
 
 /**
+ * `filter` without its category condition. The category split describes the spend behind every
+ * other filter (dates, department, status, people, search), so picking a category to list doesn't
+ * collapse the split to that one category.
+ */
+export function withoutCategoryFilter(filter: Record<string, unknown>): Record<string, unknown> {
+  const { category: _category, ...rest } = filter;
+  return rest;
+}
+
+/**
  * Pipeline splitting the approved expenses matching `filter` by category,
  * summed as `viewer` counts them (`spendExprs`), with each category's name.
- * Rows are `{ _id: categoryId | null, amount, count, name? }`, unrounded and
- * unsorted: `getExpenseSummary` finishes them.
+ * `count` counts only expenses the viewer has a share in, so it matches the
+ * amount. Rows are `{ _id: categoryId | null, amount, count, name? }`,
+ * unrounded and unsorted: `getExpenseSummary` finishes them.
  */
 export function expenseCategoryPipeline(
   filter: Record<string, unknown>,
@@ -225,7 +236,13 @@ export function expenseCategoryPipeline(
   const amounts = spendExprs(viewer);
   return [
     { $match: withApproved(filter) },
-    { $group: { _id: "$category", amount: { $sum: amounts.total }, count: { $sum: 1 } } },
+    {
+      $group: {
+        _id: "$category",
+        amount: { $sum: amounts.total },
+        count: { $sum: { $cond: [{ $ne: [amounts.total, 0] }, 1, 0] } },
+      },
+    },
     {
       $lookup: {
         from: CATEGORY_COLLECTION,
@@ -247,11 +264,12 @@ export interface CategoryRow {
 
 /**
  * Finishes rows from `expenseCategoryPipeline`: rounds them to the paisa so they add up exactly to
- * `totalAmount` (the summary's own rounded total over the same expenses), drops empty ones and sorts
- * them largest first. Older documents can hold base amounts finer than a paisa, so rounding each
- * bucket alone could miss the total by a paisa or two; the remainder goes to the largest bucket.
+ * the rounded sum of the same rows, drops empty ones and sorts them largest first. Older documents
+ * can hold base amounts finer than a paisa, so rounding each bucket alone could miss that total by a
+ * paisa or two; the rounding remainder (never more than half a paisa per category) goes to the
+ * largest bucket. The rows are one aggregation, so the split is always one snapshot.
  */
-export function toCategorySpend(rows: CategoryRow[], totalAmount: number): CategorySpend[] {
+export function toCategorySpend(rows: CategoryRow[]): CategorySpend[] {
   const spend = rows.map((row) => ({
     categoryId: row._id == null ? null : String(row._id),
     name: row._id == null ? UNCATEGORISED_LABEL : row.name || DELETED_CATEGORY_LABEL,
@@ -259,7 +277,8 @@ export function toCategorySpend(rows: CategoryRow[], totalAmount: number): Categ
     raw: row.amount ?? 0,
     count: row.count ?? 0,
   }));
-  const remainder = Math.round((totalAmount + Number.EPSILON) * 100) - spend.reduce((sum, row) => sum + row.cents, 0);
+  const total = rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+  const remainder = Math.round((total + Number.EPSILON) * 100) - spend.reduce((sum, row) => sum + row.cents, 0);
   if (remainder !== 0 && spend.length > 0) {
     const largest = spend.reduce((top, row) => (Math.abs(row.raw) > Math.abs(top.raw) ? row : top));
     largest.cents += remainder;
@@ -271,7 +290,7 @@ export function toCategorySpend(rows: CategoryRow[], totalAmount: number): Categ
 }
 
 export interface ExpenseSummaryOptions {
-  /** Also split the approved spend by category (`byCategory`). */
+  /** Also split the approved spend by category (`byCategory`), ignoring the category filter. */
   byCategory?: boolean;
 }
 
@@ -284,7 +303,9 @@ export interface ExpenseSummaryOptions {
  * also that person's approved share as `payerSpend`. With `byCategory`, also
  * the approved spend per category by the same viewer rule (`byCategory`,
  * largest first, categories that come to nothing for the viewer left out),
- * whose amounts add up exactly to `totalAmount`.
+ * over every filter except the category one (`withoutCategoryFilter`), so it
+ * adds up to `totalAmount` when no category is picked and still shows every
+ * category when one is.
  */
 export async function getExpenseSummary(
   filter: Record<string, unknown>,
@@ -298,7 +319,7 @@ export async function getExpenseSummary(
       ? Expense.aggregate(payerSpendPipeline(withApproved(filter), paidBy))
       : Promise.resolve(null),
     options.byCategory
-      ? (Expense.aggregate(expenseCategoryPipeline(filter, viewer)) as Promise<CategoryRow[]>)
+      ? (Expense.aggregate(expenseCategoryPipeline(withoutCategoryFilter(filter), viewer)) as Promise<CategoryRow[]>)
       : Promise.resolve(null),
   ]);
 
@@ -321,7 +342,7 @@ export async function getExpenseSummary(
     rejectedCount: summary?.rejectedCount ?? 0,
     // With a payer filter: that person's own share, as Spend by User counts it.
     ...(payerSpend ? { payerSpend } : {}),
-    ...(categoryRows ? { byCategory: toCategorySpend(categoryRows, totalAmount) } : {}),
+    ...(categoryRows ? { byCategory: toCategorySpend(categoryRows) } : {}),
   };
 }
 

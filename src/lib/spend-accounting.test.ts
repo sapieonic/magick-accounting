@@ -402,12 +402,19 @@ describe("spend accounting — by category", () => {
     }
   });
 
-  it("follows the summary's filters", async () => {
+  it("ignores the category filter, so picking a category keeps every category in the split", async () => {
     const docs = ledger();
+    for (const viewer of [ADMIN, asUser(B)]) {
+      const all = await summaryWithCategories(viewer, docs, categories);
+      const travel = await summaryWithCategories(viewer, docs, categories, `category=${TRAVEL}`);
+      // The totals narrow to Travel; the split is the unfiltered one, and its Travel row is that total.
+      expect(travel.byCategory).toEqual(all.byCategory);
+      expect(travel.byCategory.find((r) => r.categoryId === String(TRAVEL))?.amount).toBe(travel.totalAmount);
+    }
     const travel = await summaryWithCategories(ADMIN, docs, categories, `category=${TRAVEL}`);
-    expect(travel.byCategory).toEqual([row(TRAVEL, "Travel", 10500, 2)]);
+    expect(travel.totalAmount).toBe(10500);
     const bOnTravel = await summaryWithCategories(asUser(B), docs, categories, `category=${TRAVEL}`);
-    expect(bOnTravel.byCategory).toEqual([row(TRAVEL, "Travel", 8000, 1)]);
+    expect(bOnTravel.totalAmount).toBe(8000);
   });
 
   it("leaves byCategory out unless asked for", async () => {
@@ -651,16 +658,27 @@ describe.each([
       const perCategory: Map<string, number>[] = [];
       for (const viewer of viewers) {
         const summary = await summaryWithCategories(viewer, mixed, categories, params);
-        expect(sumCents(summary.byCategory)).toBe(moneyToCents(summary.totalAmount));
+        const picked = new URLSearchParams(params).get("category");
+        if (picked) {
+          // The split ignores the category filter: the picked category's row is the narrowed total.
+          const row = summary.byCategory.find((r) => r.categoryId === picked);
+          expect(moneyToCents(row?.amount ?? 0)).toBe(moneyToCents(summary.totalAmount));
+        } else {
+          expect(sumCents(summary.byCategory)).toBe(moneyToCents(summary.totalAmount));
+        }
 
-        // Independent check with the client mirror: approved, visible, the viewer's share.
+        // Independent check with the client mirror: approved, visible, the viewer's share, over every
+        // filter but the category one; counted only where the viewer has a share.
+        const splitParams = new URLSearchParams(params);
+        splitParams.delete("category");
         const expected = new Map<string, { cents: number; count: number }>();
-        for (const doc of find(buildExpenseFilter(new URLSearchParams(params), viewer), mixed)) {
+        for (const doc of find(buildExpenseFilter(splitParams, viewer), mixed)) {
           if (!countsAsSpend(doc as { approvalStatus?: "pending" | "approved" | "rejected" })) continue;
           const key = doc.category ? String(doc.category) : "null";
           const entry = expected.get(key) ?? { cents: 0, count: 0 };
-          entry.cents += moneyToCents(viewerAmounts(doc, viewer).total);
-          entry.count += 1;
+          const cents = moneyToCents(viewerAmounts(doc, viewer).total);
+          entry.cents += cents;
+          if (cents !== 0) entry.count += 1;
           expected.set(key, entry);
         }
         const nonEmpty = [...expected].filter(([, entry]) => entry.cents !== 0);

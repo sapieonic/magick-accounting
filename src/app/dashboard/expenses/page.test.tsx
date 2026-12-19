@@ -113,7 +113,13 @@ let listedTrips: Record<string, unknown> = {};
 /** Rows the grouped list pages over (a trip counts once). */
 let listedItemTotal: number | null = null;
 const DEFAULT_SUMMARY = { totalAmount: 5678.76, totalExpenses: 1, companyAmount: 5678.76, pocketAmount: 0 };
-let listedSummary: Record<string, unknown> = DEFAULT_SUMMARY;
+type Summary = Record<string, unknown>;
+/** The summary `/api/expenses` answers with: fixed, or worked out from the request's params. */
+let listedSummary: Summary | ((params: URLSearchParams) => Summary) = DEFAULT_SUMMARY;
+const summaryFor = (url: string): Summary =>
+  typeof listedSummary === "function"
+    ? listedSummary(new URL(url, "http://localhost").searchParams)
+    : listedSummary;
 
 /** Answers `/api/expenses` page requests by their `cursor` ("" for the first page), like the server. */
 function mockExpensePages(pages: Record<string, Record<string, unknown>>) {
@@ -121,7 +127,7 @@ function mockExpensePages(pages: Record<string, Record<string, unknown>>) {
   vi.mocked(api.get).mockImplementation((url: string) => {
     if (!url.startsWith("/api/expenses")) return defaultGet(url);
     const cursor = new URL(url, "http://localhost").searchParams.get("cursor") ?? "";
-    return Promise.resolve({ summary: listedSummary, ...pages[cursor] });
+    return Promise.resolve({ summary: summaryFor(url), ...pages[cursor] });
   });
 }
 
@@ -193,7 +199,7 @@ describe("ExpensesPage", () => {
             hasMore: false,
             nextCursor: null,
           },
-          summary: listedSummary,
+          summary: summaryFor(url),
         });
       }
       return Promise.resolve({});
@@ -512,14 +518,16 @@ describe("ExpensesPage", () => {
   });
 
   it("shows where the approved spend went, and filters by a category from its tile", async () => {
-    listedSummary = {
-      ...DEFAULT_SUMMARY,
-      byCategory: [
-        { categoryId: "category-1", name: "Software & Subscriptions", amount: 4000, count: 1 },
-        { categoryId: null, name: "Uncategorised", amount: 1000, count: 1 },
-        { categoryId: "category-gone", name: "Deleted category", amount: 678.76, count: 1 },
-      ],
-    };
+    // Like the server: the totals follow the category filter, the split ignores it.
+    const byCategory = [
+      { categoryId: "category-1", name: "Software & Subscriptions", amount: 4000, count: 1 },
+      { categoryId: null, name: "Uncategorised", amount: 1000, count: 1 },
+      { categoryId: "category-gone", name: "Deleted category", amount: 678.76, count: 1 },
+    ];
+    listedSummary = (params) =>
+      params.get("category") === "category-1"
+        ? { ...DEFAULT_SUMMARY, totalAmount: 4000, companyAmount: 4000, byCategory }
+        : { ...DEFAULT_SUMMARY, byCategory };
     render(<ExpensesPage />);
 
     const shares = await screen.findByRole("group", { name: "Approved spend by category" });
@@ -534,11 +542,16 @@ describe("ExpensesPage", () => {
     await waitFor(() => expect(expenseRequests().at(-1)).toContain("category=category-1"));
     expect(window.location.search).toContain("category=category-1");
     expect(screen.getByRole("button", { name: /^Software & Subscriptions\s*\(remove\)$/ })).toBeInTheDocument();
+    // The headline narrows to the category; the tiles keep describing every category.
+    await waitFor(() =>
+      expect(statValue(screen.getByRole("region", { name: "Totals" }), "Approved spend · All time")).toBe("₹4,000.00")
+    );
+    const afterPick = screen.getByRole("group", { name: "Approved spend by category" });
     expect(
-      within(screen.getByRole("group", { name: "Approved spend by category" })).getByRole("button", {
-        name: "Software & Subscriptions, 70% of approved spend",
-      })
+      within(afterPick).getByRole("button", { name: "Software & Subscriptions, 70% of approved spend" })
     ).toHaveAttribute("aria-pressed", "true");
+    expect(within(afterPick).getByText("Uncategorised").parentElement).toHaveTextContent("Uncategorised18%");
+    expect(within(afterPick).getByText("Deleted category").parentElement).toHaveTextContent("Deleted category12%");
 
     // Clicking it again takes the filter off.
     fireEvent.click(
@@ -808,13 +821,13 @@ describe("ExpensesPage", () => {
           expenses: [splitExpense],
           trips: {},
           pagination: { total: 1, hasMore: false, nextCursor: null },
-          summary: listedSummary,
+          summary: summaryFor(url),
         });
       }
       return Promise.resolve({
         expenses: [expense],
         pagination: { total: 2, hasMore: true, nextCursor: "after-aws" },
-        summary: listedSummary,
+        summary: summaryFor(url),
       });
     });
     render(<ExpensesPage />);

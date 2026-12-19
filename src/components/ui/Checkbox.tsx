@@ -21,7 +21,8 @@ export default function Checkbox({ checked, partial = false, className }: Checkb
       className={cn(
         "flex h-4 w-4 shrink-0 items-center justify-center rounded border",
         transition,
-        checked || partial ? "border-accent-line bg-accent text-accent-ink" : "border-control-line bg-surface",
+        // The pear fill marks it; the ink edge keeps the box >= 3:1 against the page (pear-line is ~2.4:1).
+        checked || partial ? "border-ink bg-accent text-accent-ink" : "border-control-line bg-surface",
         className
       )}
     >
