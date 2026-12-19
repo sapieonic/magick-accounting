@@ -1,3 +1,10 @@
+# [1.20.0](https://github.com/sapieonic/magick-accounting/compare/v1.19.0...v1.20.0) (2026-12-19)
+
+
+### Features
+
+* redesign the Expenses page as an expense register in the Hum theme ([#38](https://github.com/sapieonic/magick-accounting/issues/38)) ([43086b0](https://github.com/sapieonic/magick-accounting/commit/43086b0fa3cfade22442f1acdd062b0c1f5fb0fc))
+
 # [1.19.0](https://github.com/sapieonic/magick-accounting/compare/v1.18.0...v1.19.0) (2026-12-09)
 
 
