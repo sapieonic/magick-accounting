@@ -41,7 +41,7 @@ export default function PageHeader({ title, eyebrow, breadcrumb, meta, actions, 
                     {crumb.href ? (
                       <Link
                         href={crumb.href}
-                        className={cn(target24, "text-ink-3 transition-colors duration-140 hover:text-accent")}
+                        className={cn(target24, "text-ink-3 transition-colors duration-140 hover:text-link")}
                       >
                         {crumb.label}
                       </Link>

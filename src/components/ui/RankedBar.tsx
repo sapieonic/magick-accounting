@@ -5,11 +5,12 @@ import { withPaise } from "@/components/ui/Money";
 export type RankedBarTone = "lead" | "neutral" | "muted" | "pocket";
 
 /**
- * One accent per list: the list marks its top row `lead` (the accent); other
- * rows are `neutral` (the default), `muted` for a remainder row, `pocket` owed money.
+ * One mark per list: the list's top row is `lead`, drawn in ink (pear is ~1.3:1 on
+ * the track, too light to mark it); other rows are `neutral` (the default), `muted`
+ * for a remainder row, `pocket` owed money.
  */
 const fillClass: Record<RankedBarTone, string> = {
-  lead: "bg-accent",
+  lead: "bg-ink",
   neutral: "bg-ink-3/45",
   muted: "bg-bar",
   pocket: "bg-pocket",

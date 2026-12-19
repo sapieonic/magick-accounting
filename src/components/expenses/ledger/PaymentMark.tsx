@@ -25,6 +25,19 @@ function paymentMark(expense: ExpenseListItem): { kind: Kind; label: string } {
 }
 
 /**
+ * A short word for who paid, for a register's Paid column: "Company",
+ * "Pocket", "Split", or "3 payers" when several people paid.
+ */
+export function paymentShortLabel(expense: ExpenseListItem): string {
+  if (expense.paymentSource === "multiple" && expense.payments?.length) {
+    const payers = new Set(expense.payments.map((entry) => entry.paidBy?._id ?? entry.paidBy?.name ?? ""));
+    if (payers.size > 1) return `${payers.size} payers`;
+  }
+  const { kind } = paymentMark(expense);
+  return kind === "both" ? "Split" : kind === "company" ? "Company" : "Pocket";
+}
+
+/**
  * The payment-source mark: a building for the company account, a wallet for
  * pocket, and both when the bill is split. Same icons as the expense form,
  * small enough to sit in a ledger sub-line. The ring keeps the company chip

@@ -195,23 +195,131 @@ export function expenseSummaryPipeline(
   ];
 }
 
+/** One category's slice of the approved spend in a summary (`summary.byCategory`). */
+export interface CategorySpend {
+  /** `null` for expenses without a category. */
+  categoryId: string | null;
+  name: string;
+  /** The viewer's share in base currency, rounded to the paisa. */
+  amount: number;
+  /** Approved expenses in the category. */
+  count: number;
+}
+
+export const UNCATEGORISED_LABEL = "Uncategorised";
+/** Name shown for a category id whose Category document no longer exists. */
+export const DELETED_CATEGORY_LABEL = "Deleted category";
+/** Mongoose's collection for the `Category` model (`src/models/Category.ts`). */
+const CATEGORY_COLLECTION = "categories";
+
+/**
+ * `filter` without its category condition. The category split describes the spend behind every
+ * other filter (dates, department, status, people, search), so picking a category to list doesn't
+ * collapse the split to that one category.
+ */
+export function withoutCategoryFilter(filter: Record<string, unknown>): Record<string, unknown> {
+  const { category: _category, ...rest } = filter;
+  return rest;
+}
+
+/**
+ * Pipeline splitting the approved expenses matching `filter` by category,
+ * summed as `viewer` counts them (`spendExprs`), with each category's name.
+ * `count` counts only expenses the viewer has a share in, so it matches the
+ * amount. Rows are `{ _id: categoryId | null, amount, count, name? }`,
+ * unrounded and unsorted: `getExpenseSummary` finishes them.
+ */
+export function expenseCategoryPipeline(
+  filter: Record<string, unknown>,
+  viewer: Pick<AuthUser, "_id" | "role">
+) {
+  const amounts = spendExprs(viewer);
+  return [
+    { $match: withApproved(filter) },
+    {
+      $group: {
+        _id: "$category",
+        amount: { $sum: amounts.total },
+        count: { $sum: { $cond: [{ $ne: [amounts.total, 0] }, 1, 0] } },
+      },
+    },
+    {
+      $lookup: {
+        from: CATEGORY_COLLECTION,
+        localField: "_id",
+        foreignField: "_id",
+        as: "categoryDoc",
+      },
+    },
+    { $project: { amount: 1, count: 1, name: { $arrayElemAt: ["$categoryDoc.name", 0] } } },
+  ];
+}
+
+export interface CategoryRow {
+  _id: unknown;
+  amount?: number;
+  count?: number;
+  name?: string | null;
+}
+
+/**
+ * Finishes rows from `expenseCategoryPipeline`: rounds them to the paisa so they add up exactly to
+ * the rounded sum of the same rows, drops empty ones and sorts them largest first. Older documents
+ * can hold base amounts finer than a paisa, so rounding each bucket alone could miss that total by a
+ * paisa or two; the rounding remainder (never more than half a paisa per category) goes to the
+ * largest bucket. The rows are one aggregation, so the split is always one snapshot.
+ */
+export function toCategorySpend(rows: CategoryRow[]): CategorySpend[] {
+  const spend = rows.map((row) => ({
+    categoryId: row._id == null ? null : String(row._id),
+    name: row._id == null ? UNCATEGORISED_LABEL : row.name || DELETED_CATEGORY_LABEL,
+    cents: Math.round(((row.amount ?? 0) + Number.EPSILON) * 100),
+    raw: row.amount ?? 0,
+    count: row.count ?? 0,
+  }));
+  const total = rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+  const remainder = Math.round((total + Number.EPSILON) * 100) - spend.reduce((sum, row) => sum + row.cents, 0);
+  if (remainder !== 0 && spend.length > 0) {
+    const largest = spend.reduce((top, row) => (Math.abs(row.raw) > Math.abs(top.raw) ? row : top));
+    largest.cents += remainder;
+  }
+  return spend
+    .map(({ categoryId, name, cents, count }) => ({ categoryId, name, amount: cents / 100 + 0, count }))
+    .filter((row) => row.amount !== 0)
+    .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+}
+
+export interface ExpenseSummaryOptions {
+  /** Also split the approved spend by category (`byCategory`), ignoring the category filter. */
+  byCategory?: boolean;
+}
+
 /**
  * Count and totals of the expenses matching `filter`, in base currency and
  * rounded to the paisa. An admin gets whole expenses; a `user` their own share
  * of each (what Spend by User credits them). Spend counts approved expenses
  * only; pending ones are reported as `pendingCount` / `pendingAmount` (by the
  * same rule) and rejected ones as `rejectedCount`. With `paidBy` (admins),
- * also that person's approved share as `payerSpend`.
+ * also that person's approved share as `payerSpend`. With `byCategory`, also
+ * the approved spend per category by the same viewer rule (`byCategory`,
+ * largest first, categories that come to nothing for the viewer left out),
+ * over every filter except the category one (`withoutCategoryFilter`), so it
+ * adds up to `totalAmount` when no category is picked and still shows every
+ * category when one is.
  */
 export async function getExpenseSummary(
   filter: Record<string, unknown>,
   viewer: Pick<AuthUser, "_id" | "role">,
-  paidBy: mongoose.Types.ObjectId | null = null
+  paidBy: mongoose.Types.ObjectId | null = null,
+  options: ExpenseSummaryOptions = {}
 ) {
-  const [[summary], payerRows] = await Promise.all([
+  const [[summary], payerRows, categoryRows] = await Promise.all([
     Expense.aggregate(expenseSummaryPipeline(filter, viewer)),
     paidBy
       ? Expense.aggregate(payerSpendPipeline(withApproved(filter), paidBy))
+      : Promise.resolve(null),
+    options.byCategory
+      ? (Expense.aggregate(expenseCategoryPipeline(withoutCategoryFilter(filter), viewer)) as Promise<CategoryRow[]>)
       : Promise.resolve(null),
   ]);
 
@@ -223,9 +331,10 @@ export async function getExpenseSummary(
       }
     : null;
 
+  const totalAmount = roundMoney(summary?.totalAmount ?? 0);
   return {
     totalExpenses: summary?.totalExpenses ?? 0,
-    totalAmount: roundMoney(summary?.totalAmount ?? 0),
+    totalAmount,
     companyAmount: roundMoney(summary?.companyAmount ?? 0),
     pocketAmount: roundMoney(summary?.pocketAmount ?? 0),
     pendingCount: summary?.pendingCount ?? 0,
@@ -233,6 +342,7 @@ export async function getExpenseSummary(
     rejectedCount: summary?.rejectedCount ?? 0,
     // With a payer filter: that person's own share, as Spend by User counts it.
     ...(payerSpend ? { payerSpend } : {}),
+    ...(categoryRows ? { byCategory: toCategorySpend(categoryRows) } : {}),
   };
 }
 

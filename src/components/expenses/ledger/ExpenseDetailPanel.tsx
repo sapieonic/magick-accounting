@@ -180,7 +180,7 @@ export default function ExpenseDetailPanel({ id, children }: ExpenseDetailPanelP
           aria-hidden="true"
           className={cn(
             "w-1 rounded-full transition-[height,background-color] duration-140",
-            dragging || hovered || focused ? "h-16 bg-accent" : "h-10 bg-control-line"
+            dragging || hovered || focused ? "h-16 bg-link" : "h-10 bg-control-line"
           )}
         />
       </div>

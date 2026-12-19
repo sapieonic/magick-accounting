@@ -1,11 +1,19 @@
-# Ledger design system (graphite + ledger green)
+# Ledger design system (Hum: cut paper, pear, blue-black ink)
 
-Direction: a company's expense book. Character: exact, unhurried, a little warm. World: an accountant's desk
-(ruled ledger paper, a receipt roll, fountain-pen ink).
-Principles: **numbers first** (Geist Mono, tabular, right-aligned, never clipped) · **rules, not cards**
-(1px hairlines, panels on one ruled sheet, 12px radius, no shadows) · **quiet chrome, one accent**: surfaces, text,
-icons and the rail are graphite; ledger green marks only the primary action, the selection and the one figure that
-matters (the peak month, the lead bar); amber = pocket/owed · thin lucide icons.
+The component system is still called Ledger (the primitives, token names and layout rules below); since
+December 2026 it wears Hallmark's **Hum** theme. Direction: a company's expense book made of cut paper. Character:
+cheerful, exact, never childish. World: grained cream paper, card stock you can press, torn sheets lit from the top left.
+Principles: **numbers first** (Chillax, right-aligned, never clipped; Chillax has no tabular figures, so amount columns align by their right edge, not digit by digit) · **paper, then rules**
+(cream grained paper, 1px hairlines inside panels, round corners everywhere: 12px controls, 16px card stock, 20px
+panels, 24px cards and sheets) · **three accents that never blend**: pear marks the primary action, the selection and
+the one figure that matters, and is a large fill only: never text, and never the only cue for a state (a dot, a
+bar, a selected marker or a switch's on track is ink or blue, since pear is ~1.4:1 on cream); blue carries links and the focus ring; coral is the one
+loud moment and the danger state; mint is approved and growth; ochre (`amber`) = pocket/owed · thin lucide icons.
+Surfaces: `.grain` lays the paper grain over a fill; `.stock` makes a control card stock (an edge that rises on hover
+and presses flat on click; hover lifts only on pointers that hover); `.torn-sheet` + `.torn-sheet-body` cut a sheet with a
+torn bottom edge (the Expenses totals; `rounded-card` top corners and the pale fibre fringe). `bg-background` carries the grain
+too, so every page shows the paper.
+One torn sheet per page at most.
 **Signature:** an amount's paisa is set quieter than its rupees (`withPaise`, `.paise`) wherever a figure stands on
 its own: ₹2,42,356<span>.12</span> (see Amounts).
 
@@ -14,8 +22,8 @@ its own: ₹2,42,356<span>.12</span> (see Amounts).
 Colours are CSS variables in `src/app/globals.css` (light + `.dark`). Most are RGB channels and support
 `/alpha` (`bg-accent/10`). One exception: `tint` / `tint-2` are fixed-alpha ink tints (no `/alpha`).
 The rail keeps only the shades that differ from the page (`bg-rail`, `bg-rail-active`, `border-rail-line`): a step
-below the page in light, near-black in dark. Its text, hover, focus and count use the ordinary ink, `tint-2` and
-accent tokens.
+below the page in light, near-black in dark. Its text and hover use the ordinary ink and `tint-2`, focus the blue
+`focus` ring, and the count `link`.
 
 | Use | Class |
 | --- | --- |
@@ -24,33 +32,37 @@ accent tokens.
 | Rules: outer / inner row divider | `border-rule` · `border-rule-2` (panels, hairlines: decorative) |
 | Form control boundary | `border-control-line` (≥ 3:1 on surface in both themes, WCAG 1.4.11; inputs, selects, chips, checkboxes) |
 | Backdrop behind dialogs, the ⌘K palette and the drawer | `bg-overlay/45` (always /45; `--overlay` is near-black in light, black in dark) |
-| Accent (ledger green) | `bg-accent text-accent-ink` · `hover:bg-accent-hover` · `bg-accent-soft` (selection) · `border-accent-line` (selected chips, drop zones) |
+| Accent (pear, fills only) | `bg-accent text-accent-ink` · `hover:bg-accent-hover` · `bg-accent-soft` (selection) · `border-accent-line` (the deeper pear: card-stock edge, selected chips, drop zones). Never `text-accent` |
+| Links and focus (blue) | `text-link` (links, link-buttons, hover on titles) · `outline-focus` / `rgb(var(--focus))` (focus rings) |
+| Category hues (card stock) | `bg-cat-{blue,coral,mint,pear,sand}` with `text-cat-*-ink` and the edge `rgb(var(--cat-*-edge))`; `CategoryTile` picks one per category id |
+| Paper | `--fringe` (the pale core along a torn edge, drawn by `.torn-sheet`) · `--paper-edge` (the edge under cream card stock) |
 | Row hover / tints | `hover:bg-hover` · `bg-tint` (ink at 3.5% light / 4% dark) · `bg-tint-2` (6% / 8%) |
 | Pocket / owed (amber) | `text-amber` · `bg-pocket` (fill) · `bg-amber-soft` |
 | Status | `text-success bg-success-soft` · `text-danger bg-danger-soft` |
-| Chart bars | `bg-bar` (neutral) · `bg-accent` (the one bar that matters) · `bg-hatch` (month to date) |
+| Chart bars | `bg-bar` (neutral) · `bg-ink-2` / `bg-ink` (the one bar that matters: the peak month, a list's lead row; also named in text) · `bg-hatch` (month to date). Never pear: it is ~1.3:1 on the track |
 | Glyph tiles | `CategoryGlyph` / `TravelGlyph` / `AssetGlyph`, all on `glyphTileClass(size, muted?)` from `styles` (neutral `bg-sunk` with a `rule-2` hairline; the icon tells them apart, not colour) |
-| Radius | `rounded-control` (8px: buttons, inputs) · `rounded-panel` (12px: panels) |
-| Motion | Tailwind's default transition is the one curve, `cubic-bezier(0.22, 1, 0.36, 1)`, at 140ms, so a bare `transition-colors` (or the `transition` helper) needs nothing else; keyframes use `theme(transitionTimingFunction.DEFAULT)`. `Button` and `IconButton` press to `scale(0.98)` |
-| Shadow | none, except `shadow-elevated` (menus, dialogs), `shadow-fab` (mobile Add) and `shadow-lift` (the active rail row; in dark it becomes a faint top highlight), all neutral. The sign-in receipt's soft drop shadows are the one rendered object |
+| Radius | `rounded-control` (12px: inputs, icon buttons) · `rounded-stock` (16px: buttons) · `rounded-panel` (20px: panels) · `rounded-card` (24px: cards, the torn sheet) |
+| Motion | Tailwind's default transition is the one curve, `cubic-bezier(0.22, 1, 0.36, 1)`, at 140ms, so a bare `transition-colors` (or the `transition` helper) needs nothing else; keyframes use `theme(transitionTimingFunction.DEFAULT)`. Card-stock buttons (`.stock`) rise 2px on hover and press 3px on click with `translate`, never `scale`; ghost buttons press to `scale(0.98)` |
+| Shadow | `shadow-elevated` (menus, dialogs), `shadow-fab` (mobile Add), `shadow-lift` (the active rail row; in dark a faint top highlight), `var(--shadow-paper)` (cut sheets, as a `filter`), all ink-tinted and falling down-right. Panels keep a hairline, not a shadow |
 
-Utilities: `.num` (Geist Mono, tabular, no tracking: every amount, count, date in a table) ·
-`.figure` (Geist sans, tabular, nowrap, no tracking: big figures, stats and the detail amount; the 28px+ headline
+Utilities: `.num` (Chillax, no tracking: every amount, count, date in a table; asks for tabular figures, which only the
+fallback faces have) · `.figure` (Chillax, nowrap, no tracking: big figures, stats and the detail amount; the 28px+ headline
 stat adds `tracking-[-0.02em]`) · `.cap` (12px sentence-case
 caption, 500: labels, column heads, eyebrows; never uppercase) · `.paise` (the muted paisa) · `.ell` (single-line ellipsis).
-Weights are 400 and 500 (600 only for rare emphasis); no negative tracking under 24px.
+Weights are 400, 500 and 600 (600 on buttons, figures and titles of 24px and up); no negative tracking under 24px.
 Page padding is `var(--pad)` = `clamp(16px, 2.6vw, 40px)`; the layout already applies it on a wrapper inside `<main>` (not on the scroller itself, so `sticky` offsets mean what they say).
 `var(--tabbar-h)` is the height of the fixed mobile tab bar (safe area included; `0px` from `lg`): build bottom
 offsets on it (the page's bottom padding, `FormFooter`, toasts) rather than repeating the number.
 `var(--toast-room)` (88px) is the extra space a page without a `FormFooter` keeps at its end so a toast never covers
 its last control; `var(--panel-pad-x)` is a panel's side padding (behind `panelPadX`, `panelPadL`, `ledgerPad`).
 
-Focus: every `:focus-visible` gets a 2px solid accent outline, offset 2px (global rule; `focusRing` from `styles`
+Focus: every `:focus-visible` gets a 2px solid blue (`focus`) outline, offset 2px (global rule; `focusRing` from `styles`
 restates it for custom controls). Form controls (`inputClass`, `selectClass`, `textareaClass`) drop the outline
-for an opaque 2px accent ring just outside the border, so focus shows on an invalid (danger) or auto-filled
+for an opaque 2px blue ring just outside the border, so focus shows on an invalid (danger) or auto-filled
 control too. Never replace either with a translucent glow.
 
-Fonts: `font-sans` = Geist, `font-mono` = Geist Mono. No serif anywhere.
+Fonts: `font-sans` = Chillax (Fontshare, 400/500/600), from heads to labels; `font-mono` = the system monospace,
+for code only. No serif anywhere.
 
 ## Primitives (`src/components/ui`)
 
@@ -83,6 +95,18 @@ delete icons in rows), `size?`, `loading?` (spinner in place of the icon, disabl
 on the figure, e.g. "Review" on "Awaiting approval"). Stats are top-aligned, so one without `sub` lines up with its
 neighbours. Figures are nowrap and sized with container units, so they shrink instead of clipping. `BandCell` (`label`,
 children) is a band cell for content that isn't one figure: a `SplitBar`, a budget meter.
+
+The Expenses page's totals are one torn pear sheet instead of a band: `TotalsSheet` (`aria-label?`, default "Totals", children; a
+`.torn-sheet` with `rounded-card` top corners, focus rings drawn in ink on the pear) holds `TotalsFigure`s (`label`,
+`value`, `note?`, `action?`, `lead?` for the one large figure; the others pair up two to a row on phones). Actions on
+the sheet use `totalsLinkClass`, and the one loud moment ("See why" on Rejected) `totalsLoudClass` (coral). One per
+page at most. Under it, "Where it went" is a row of `CategoryTile`s (`@/components/ui/CategoryTile`: `name`,
+`categoryId`, `share?`, `onClick?`, `pressed?`): card-stock tiles in the category's hue (`categoryHue` hashes the id
+onto five hues, so a category keeps its colour everywhere; uncategorised is sand), largest share first; without
+`onClick` it is a static 28px tag, as in ledger rows. `PillGroup` (`@/components/ui/PillGroup`: `aria-label`, `value`,
+`options: { value, label, count? }[]`, `onChange`) picks one of a few values: a `radiogroup` of `radio` pills with a
+roving tabindex and arrow / Home / End keys, 44px tall, chosen = ink with paper type, counts in each pill's name. The
+Expenses Status filter uses it; give a count only where it is true.
 
 ```tsx
 <PanelGrid min={440}>
@@ -135,14 +159,14 @@ as `--form-footer-h` on `<html>` for fixed layers such as toasts; `role?` + `ari
 isn't a form's, as `BulkBar` does).
 
 `Checkbox` (`checked`, `partial?` for a "select all" dash, `className?`): the visual 16px box only
-(`border-control-line`; checked = accent fill + tick), `aria-hidden`. Use it wherever a checkbox shows: inside a
+(`border-control-line`; checked = pear fill, ink edge and tick), `aria-hidden`. Use it wherever a checkbox shows: inside a
 row that is itself the control (a listbox option), or beside an `sr-only` native `<input type="checkbox">` in a
 `<label>` row, which carries the state and focus (show focus on the row with `has-[:focus-visible]:`). Don't
 style a native checkbox with `accent-*` instead.
 
 `Badge` (static): `tone?: "neutral" | "amber" | "success" | "danger"` (no accent: a status is never the accent), `icon?`, `dot?`.
-`Dot` also takes `"accent"` (the company share of a split).
-`Chip` (44px toggle filter, `aria-pressed`): `pressed?`, `icon?` + button props; with `role="radio"` (inside a
+`Dot` also takes `"accent"` (the company share of a split, drawn in `ink-2` so it never reads as the ochre pocket).
+`Chip` (44px toggle filter, `aria-pressed`; pressed is ink with paper type, Hum's chosen pill): `pressed?`, `icon?` + button props; with `role="radio"` (inside a
 `radiogroup`) it reports `aria-checked` instead. `RemovableChip` (`onRemove`, `removeLabel?`, children): a picked
 value or active filter; the whole chip removes it. `Dot`: `tone?` (7px legend dot). All from `@/components/ui/Badge`.
 
@@ -172,7 +196,7 @@ negative or non-finite amounts count as 0 in the bar and percentages.
 
 `RankedBar`: `label`, `amount` (formatted), `ratio` (0–1 bar fill; clamped, NaN = empty), `share?` (percent),
 `leading?` (e.g. `<CategoryGlyph />` or initials), `tone?: "lead" | "neutral" | "muted" | "pocket"` (unset, the
-largest row, ratio 1, is `lead` in the accent and the rest `neutral`; `muted` for a remainder row, `pocket` for owed money). The label
+largest row, ratio 1, is `lead` in ink and the rest `neutral`; `muted` for a remainder row, `pocket` for owed money). The label
 truncates; the share and amount never do.
 
 `SegmentedControl<T>`: `options: { value; label; icon? }[]`, `value`, `onChange`, required `aria-label`, `fullWidth?`,
@@ -194,7 +218,7 @@ gone or hidden on close, focus falls back to the layer below, then `#main`. The 
 Every dialog with actions ends with one of these (or `ModalFooter` from `Modal` for anything else).
 
 Helpers in `@/components/ui/styles`: `buttonClass()`, `iconButtonClass()`, `rowClass` (hairline + hover
-tint), `rowSelectedClass` (accent-soft + 3px inset bar), `linkClass` (accent text; dims when `disabled`),
+tint), `rowSelectedClass` (accent-soft + 3px ink inset bar), `linkClass` (blue `link` text; dims when `disabled`),
 `textButtonClass` (a link-styled `<button>`, or a link that acts like one: 40px tall, 13px, icon gap; a ghost
 `Button`'s ink text can't be recoloured), `inlineLinkClass` (a small standalone link with a 24px minimum target,
 WCAG 2.5.8; links inside a sentence can stay `linkClass`), `target24` (that 24px target alone, for links with
@@ -206,9 +230,10 @@ buttons), `ledgerPad(nested?)` (ledger row padding), `transition`,
 `useMediaQuery(query)` lives in `@/hooks/useMediaQuery`.
 
 Also in `ui`: `Modal` (bottom sheet below `sm`; `maxWidth?`), `EmptyState` (`headingRef?` makes its heading
-focusable, to move focus there when a list empties), `Skeleton` (+ page skeletons),
-`Spinner` (`decorative` when visible text says what is loading; `tone?: "accent" | "current"`, `current` inside
-buttons) / `InlineLoader` (one status, named by its label),
+focusable, to move focus there when a list empties), `Skeleton` (+ page skeletons: `ExpenseListSkeleton` mirrors the Expenses page, sheet and tiles included;
+`ReviewQueueSkeleton` the approvals queue),
+`Spinner` (`decorative` when visible text says what is loading; `tone?: "accent" | "current"`; `accent` draws the
+blue `link` ring, `current` follows the text inside buttons) / `InlineLoader` (one status, named by its label),
 `Toast` (`toast(message, type?, { action?, durationMs? })` from `useToast` returns the toast's id, and `dismiss(id)`
 closes it early, e.g. an Undo that no longer applies; at the bottom: full width with 16px
 gutters on phones, bottom-right and at most 24rem wide from `sm`; it sits 12px above the mobile tab bar and any
@@ -216,7 +241,7 @@ mounted `FormFooter` (`--tabbar-h` + `--form-footer-h`), at every width; pages w
 `--toast-room` to spare, so it never covers Save, a total, "Load more" or page-header actions). `#main` has scroll padding for the tab bar and a
 mounted `FormFooter`, so a focused field never scrolls under them,
 `MultiSelect`, `CommandPalette`,
-`ThemeToggle`, `ReceiptDropzone` (dashed accent zone on a tint), `Money` / `withPaise` / `splitPaise`
+`ThemeToggle`, `ReceiptDropzone` (dashed pear-edged zone on a tint; blue border and pear-soft fill while dragging), `Money` / `withPaise` / `splitPaise`
 (`@/components/ui/Money`, see Amounts).
 
 ## Shell
@@ -226,7 +251,7 @@ section context, ⌘K search, theme, New expense) and on phones the `MobileTabBa
 Add, Trips, More → drawer; More is highlighted on pages only the drawer links to). Nav items live in
 `src/components/layout/nav.ts` (shared with ⌘K). For admins the Approvals link carries the awaiting-approval count
 (`ApprovalCountContext`, provided by the layout; read on mount, route change and window focus, never polled): a
-quiet `text-accent` mono count on the wide rail ("99+" past 99), a dot on the icon-only rail (count in the tooltip), and a dot on
+quiet semibold `text-link` count on the wide rail ("99+" past 99), a blue `link` dot on the icon-only rail (count in the tooltip), and one on
 the phone's More. The number is always in the accessible name, worded by `approvalCountLabel` ("Approvals, 4 awaiting
 approval", "More, 4 awaiting approval"); the count and dots are `aria-hidden`. Link to the queue with `APPROVALS_HREF`
 from `nav.ts`. Pages
@@ -243,7 +268,10 @@ each page with `PageHeader`. Section gap: `flex flex-col gap-6` (24px) on the pa
   on its children (no space or `_` after `@container`, so every query reads the same).
 - Ledger tables: a 4-column grid row (date · expense · category/department · amount) that collapses to
   2 columns (title block · amount) when the panel is under ~620px; the date and category move into the
-  sub-line. Row height ≥ 56px, hairline `border-rule-2` between rows, `rowClass` for hover.
+  sub-line. The Expenses list's rows (the default `variant="ledger"`, with the default `LedgerHead`) are a register: the same below 900px,
+  and from 900px seven columns (date · expense · submitted by · category tile + department · paid, by
+  `paymentShortLabel` · status · amount), with every status, Approved included, in its own column. The approvals
+  queue passes `variant="review"`; trip clusters keep `variant="trip"`. Rows carry `data-row-status`. Row height ≥ 56px, hairline `border-rule-2` between rows, `rowClass` for hover.
   Rows pad with `ledgerPad()` (`panelPadX`; nested in a trip band, that plus 22px). Row hover actions share the
   amount's grid cell (`[grid-area:1/1]`), so the cell is as wide as the wider of the two and the amount hides while
   they show: they never cover the title or category.
@@ -258,7 +286,7 @@ Vocabulary (labels from `APPROVAL_LABEL` in `@/lib/approval`; never colour alone
 | --- | --- | --- |
 | Awaiting approval | neutral + `Clock3` (not amber: amber means pocket/owed) | rows, detail |
 | Rejected | danger + `CircleX` | rows, detail |
-| Approved | success + `CircleCheck` | detail only; rows carry a badge only when *not* approved |
+| Approved | success + `CircleCheck` | detail, and the register's Status column (`showApproved`); other rows carry a badge only when *not* approved |
 
 `ApprovalBadge` (`@/components/expenses/ApprovalBadge`: `status?`, `showApproved?` default false, `className?`) renders
 these; a missing status is legacy, so approved. Explainers say what happens next in plain words: pending (submitter)
@@ -380,7 +408,7 @@ screen readers and copy. `splitPaise` only splits money strings (a sign or code,
 pass through. Leave sentences, sub-lines, inputs, aria labels, toasts and the PDF alone. In tests, find a split
 amount with `byAmount()` from `@/test/amount`, not a plain string. Right-align amount columns, `whitespace-nowrap`, never
 truncate a number (truncate the label instead). Foreign amounts: original first, INR equivalent below in
-`text-xs text-ink-3`. Pocket money is `text-amber`; company is ink (the company share of a split bar is the accent).
+`text-xs text-ink-3`. Pocket money is `text-amber`; company is ink (the company share of a split bar is `ink-2`).
 
 ## Icons
 
@@ -396,10 +424,10 @@ included), never a raw hex.
 
 ## Do / don't
 
-- Do: rules between sections, the accent on one thing per view, `aria-current` / `aria-pressed`
+- Do: rules between sections, pear on one thing per view, blue for every link, `aria-current` / `aria-pressed`
   for state, `Panel` titles as `h2`, empty states via `EmptyState`.
-- Don't: gradient banners or gradient bars, radial washes, coloured icon tiles on every card, uppercase tracked labels,
-  shadows on panels, `rounded-xl/2xl`,
+- Don't: gradient banners or gradient bars (never between two accents), radial washes, coloured icon tiles on every
+  card, uppercase tracked labels, pear text, square corners, a shadow that falls up or left, more than one torn sheet,
   serif or extra font families, `max-w-6xl mx-auto` wrappers, raw hex colours, tailwind palette colours
   (`emerald-500`, `blue-400`…) for meaning, per-page re-implementations of buttons/inputs.
 

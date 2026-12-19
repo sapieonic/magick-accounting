@@ -7,7 +7,7 @@ import { CornerDownLeft, Plus, Search, type LucideIcon } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 import { ADMIN_ITEMS, NAV_ITEMS, NEW_EXPENSE_HREF, PROFILE_ITEM, type NavItem } from "@/components/layout/nav";
-import { ICON_STROKE, rowSelectedClass } from "@/components/ui/styles";
+import { ICON_STROKE } from "@/components/ui/styles";
 
 export const OPEN_COMMAND_PALETTE_EVENT = "open-command-palette";
 
@@ -191,7 +191,8 @@ export default function CommandPalette() {
               className={cn(
                 "flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm transition-colors duration-140",
                 i === activeIndex
-                  ? cn(rowSelectedClass, "text-accent")
+                  ? // The keyboard's row: the selected-row fill with the blue focus ring, as MultiSelect marks its row.
+                    "!bg-accent-soft font-medium text-ink shadow-[inset_0_0_0_2px_rgb(var(--focus))]"
                   : "text-ink-2"
               )}
             >

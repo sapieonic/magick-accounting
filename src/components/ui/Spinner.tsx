@@ -10,7 +10,7 @@ const SIZES = {
 
 const TONES = {
   /** Faint accent ring, accent arc. */
-  accent: "border-accent/20 border-t-accent",
+  accent: "border-link/20 border-t-link",
   /** Text-coloured arc with a gap: inside buttons, whatever their variant. */
   current: "border-current border-r-transparent",
 } as const;

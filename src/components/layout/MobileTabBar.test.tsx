@@ -32,7 +32,7 @@ describe("MobileTabBar", () => {
   ])("marks More active on %s, a page reached through the drawer", (path) => {
     vi.mocked(usePathname).mockReturnValue(path);
     render(<MobileTabBar onMore={() => {}} moreOpen={false} />);
-    expect(more()).toHaveClass("text-accent");
+    expect(more()).toHaveClass("before:bg-ink");
     expect(screen.queryByRole("link", { current: "page" })).not.toBeInTheDocument();
   });
 
@@ -43,14 +43,14 @@ describe("MobileTabBar", () => {
   ])("leaves More idle on %s", (path, tab) => {
     vi.mocked(usePathname).mockReturnValue(path);
     render(<MobileTabBar onMore={() => {}} moreOpen={false} />);
-    expect(more()).not.toHaveClass("text-accent");
+    expect(more()).not.toHaveClass("before:bg-ink");
     expect(screen.getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
   });
 
   it("leaves More idle on New expense, which the Add button represents", () => {
     vi.mocked(usePathname).mockReturnValue("/dashboard/expenses/new");
     render(<MobileTabBar onMore={() => {}} moreOpen={false} />);
-    expect(more()).not.toHaveClass("text-accent");
+    expect(more()).not.toHaveClass("before:bg-ink");
     expect(screen.getByRole("link", { name: "New expense" })).toHaveAttribute("aria-current", "page");
   });
 
@@ -66,7 +66,7 @@ describe("MobileTabBar", () => {
     vi.mocked(useApprovalCount).mockReturnValue({ count: 0, pendingAmount: 0, oldestPendingAt: null, refresh: () => {} });
     vi.mocked(usePathname).mockReturnValue("/dashboard/approvals");
     render(<MobileTabBar onMore={() => {}} moreOpen={false} />);
-    expect(more()).toHaveClass("text-accent");
+    expect(more()).toHaveClass("before:bg-ink");
     expect(screen.queryByTestId("more-count-dot")).not.toBeInTheDocument();
   });
 });

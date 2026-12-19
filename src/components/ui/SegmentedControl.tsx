@@ -65,7 +65,7 @@ export default function SegmentedControl<T extends string>({
               compact ? "px-2.5 sm:px-3.5" : "px-3.5",
               transition,
               // Inset ring: the group clips overflow.
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:[outline-offset:-2px]",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus focus-visible:[outline-offset:-2px]",
               i > 0 && "border-l border-rule",
               fullWidth && "flex-1",
               active

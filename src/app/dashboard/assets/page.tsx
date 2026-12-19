@@ -296,7 +296,7 @@ export default function AssetsPage() {
                 <div className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
                   <Link
                     href={`/dashboard/assets/corrections/${correction._id}`}
-                    className="num font-medium text-ink after:absolute after:inset-0 after:content-[''] hover:text-accent"
+                    className="num font-medium text-ink after:absolute after:inset-0 after:content-[''] hover:text-link"
                   >
                     {correction.assetTag}
                   </Link>

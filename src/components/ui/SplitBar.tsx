@@ -56,7 +56,7 @@ export default function SplitBar({
         aria-label={`Company paid ${pct(companyPct)}, pocket ${pct(pocketPct)}`}
         className={cn("flex gap-0.5 overflow-hidden rounded-full bg-sunk", size === "sm" ? "h-1.5" : "h-2")}
       >
-        {companyShare > 0 && <div className="bg-accent" style={{ width: `${companyPct}%` }} />}
+        {companyShare > 0 && <div className="bg-ink-2" style={{ width: `${companyPct}%` }} />}
         {pocketShare > 0 && <div className="flex-1 bg-pocket" />}
       </div>
 

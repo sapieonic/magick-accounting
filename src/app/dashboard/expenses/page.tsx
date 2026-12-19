@@ -1,14 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SelectHTMLAttributes } from "react";
 import { APPROVALS_HREF } from "@/components/layout/nav";
 import {
   Building2,
   Calendar,
   ChevronDown,
-  CircleX,
-  ClipboardCheck,
-  Clock3,
   Download,
   Luggage,
   MousePointerClick,
@@ -17,6 +14,7 @@ import {
   Tag,
   User as UserIcon,
   Wallet,
+  type LucideIcon,
 } from "lucide-react";
 import { format, endOfMonth } from "date-fns";
 import Link from "next/link";
@@ -48,10 +46,11 @@ import Button from "@/components/ui/Button";
 import Field, { inputClass, selectClass } from "@/components/ui/Field";
 import SearchInput from "@/components/ui/SearchInput";
 import { RemovableChip } from "@/components/ui/Badge";
-import StatBand, { BandCell, Stat } from "@/components/ui/StatBand";
-import SplitBar from "@/components/ui/SplitBar";
+import TotalsSheet, { TotalsFigure, totalsLinkClass, totalsLoudClass } from "@/components/ui/TotalsSheet";
+import CategoryTile from "@/components/ui/CategoryTile";
+import PillGroup, { type PillOption } from "@/components/ui/PillGroup";
 import { cn } from "@/components/ui/cn";
-import { focusRing, panelClass, panelPadX, textButtonClass, transition, ICON_STROKE } from "@/components/ui/styles";
+import { focusRing, panelClass, panelPadX, transition, ICON_STROKE } from "@/components/ui/styles";
 import ExpenseDetail from "@/components/expenses/ledger/ExpenseDetail";
 import ExpenseDetailPanel from "@/components/expenses/ledger/ExpenseDetailPanel";
 import ExpenseRow, { LEDGER_CONTAINER, LedgerHead } from "@/components/expenses/ledger/ExpenseRow";
@@ -86,17 +85,80 @@ interface ExpenseSummary {
   pendingCount?: number;
   pendingAmount?: number;
   rejectedCount?: number;
+  /**
+   * The approved spend split by category (the viewer's share, largest first),
+   * over every filter but the category one, so a picked category doesn't hide
+   * the others; `categoryId` is null for uncategorised ones.
+   */
+  byCategory?: CategorySpend[];
+}
+
+interface CategorySpend {
+  categoryId: string | null;
+  name: string;
+  amount: number;
+  count: number;
 }
 
 /** The Status filter: "" is every status. */
 type ApprovalFilter = ApprovalStatus | "";
 
-const APPROVAL_FILTER_OPTIONS: { value: ApprovalFilter; label: string }[] = [
-  { value: "", label: "All statuses" },
-  { value: "approved", label: APPROVAL_LABEL.approved },
-  { value: "pending", label: APPROVAL_LABEL.pending },
-  { value: "rejected", label: APPROVAL_LABEL.rejected },
-];
+/**
+ * The Status pills, with a count wherever the summary's figure is true. The
+ * summary counts the filtered list, Status included: with no Status picked it
+ * has all three counts; with one picked, only that status's count is real
+ * (the others read 0 because they're filtered out), so only that pill has one.
+ * A summary without the pending and rejected counts never loaded (the list
+ * failed, and its zeros are a placeholder), so no pill gets a count then.
+ */
+function approvalPillOptions(filter: ApprovalFilter, summary: ExpenseSummary): PillOption<ApprovalFilter>[] {
+  const approved = summary.totalExpenses;
+  const pending = summary.pendingCount;
+  const rejected = summary.rejectedCount;
+  const loaded = pending != null && rejected != null;
+  const shows = (status: ApprovalFilter) => loaded && (filter === "" || filter === status);
+  return [
+    {
+      value: "",
+      label: "All",
+      count: filter === "" && loaded ? approved + pending + rejected : undefined,
+    },
+    { value: "approved", label: APPROVAL_LABEL.approved, count: shows("approved") ? approved : undefined },
+    { value: "pending", label: APPROVAL_LABEL.pending, count: shows("pending") ? pending : undefined },
+    { value: "rejected", label: APPROVAL_LABEL.rejected, count: shows("rejected") ? rejected : undefined },
+  ];
+}
+
+/** "42%" of `total`; "<1%" for a sliver that would round to nothing. */
+function shareLabel(amount: number, total: number): string {
+  const percent = (amount / total) * 100;
+  if (percent > 0 && percent < 0.5) return "<1%";
+  return `${Math.round(percent)}%`;
+}
+
+/**
+ * `byCategory` with one approved expense's amount added (1) or taken out (-1)
+ * in its category. Rows that reach zero stay (hidden when shown), so an undo
+ * puts the category back where it was.
+ */
+function shiftByCategory(rows: CategorySpend[], expense: Expense, amount: number, sign: 1 | -1): CategorySpend[] {
+  const id = expense.category?._id ?? null;
+  const index = rows.findIndex((row) => row.categoryId === id);
+  if (index === -1) {
+    if (sign < 0) return rows;
+    return [
+      ...rows,
+      { categoryId: id, name: expense.category?.name ?? "Uncategorised", amount: roundMoney(amount), count: amount !== 0 ? 1 : 0 },
+    ];
+  }
+  // Like the server, count only expenses the viewer has a share in.
+  const step = amount !== 0 ? sign : 0;
+  return rows.map((row, i) =>
+    i === index
+      ? { ...row, amount: roundMoney(row.amount + sign * amount), count: Math.max(0, row.count + step) }
+      : row
+  );
+}
 
 const plural = (count: number, noun: string) => `${count} ${noun}${count !== 1 ? "s" : ""}`;
 
@@ -140,6 +202,7 @@ function shiftSummary(
           pocketAmount: roundMoney(prev.pocketAmount + sign * own.pocket),
         }
       : {}),
+    ...(prev.byCategory ? { byCategory: shiftByCategory(prev.byCategory, expense, own.total, sign) } : {}),
     ...(prev.payerSpend && share
       ? {
           payerSpend: {
@@ -211,6 +274,28 @@ interface PinnedExpense {
   counted: boolean;
 }
 
+/** A native select with a leading icon; wrap it in a `Field`, which labels the select (`id` reaches it). */
+function IconSelect({
+  icon: Icon,
+  className,
+  children,
+  ...select
+}: SelectHTMLAttributes<HTMLSelectElement> & { icon: LucideIcon }) {
+  return (
+    <div className={cn("relative min-w-0", className)}>
+      <Icon
+        aria-hidden="true"
+        size={16}
+        strokeWidth={ICON_STROKE}
+        className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3"
+      />
+      <select {...select} className={cn(selectClass, "!pl-9")}>
+        {children}
+      </select>
+    </div>
+  );
+}
+
 /** On/off switch for the "Group trips" view. */
 function GroupTripsSwitch({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {
   return (
@@ -230,14 +315,15 @@ function GroupTripsSwitch({ checked, onToggle }: { checked: boolean; onToggle: (
         className={cn(
           "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full",
           transition,
-          // Off, the track needs the control boundary's 3:1 contrast too.
-          checked ? "bg-accent" : "bg-control-line"
+          // On is ink with a paper thumb (Hum: a chosen control is ink); pear on
+          // cream would be 1.4:1. Off, the track keeps the control boundary's 3:1.
+          checked ? "bg-ink" : "bg-control-line"
         )}
       >
         <span
           className={cn(
-            "inline-block h-4 w-4 rounded-full bg-surface transition-transform duration-140",
-            checked ? "translate-x-[18px]" : "translate-x-0.5"
+            "inline-block h-4 w-4 rounded-full transition-transform duration-140",
+            checked ? "translate-x-[18px] bg-background" : "translate-x-0.5 bg-surface"
           )}
         />
       </span>
@@ -888,6 +974,12 @@ export default function ExpensesPage() {
   const pendingCount = shownSummary.pendingCount ?? 0;
   const rejectedCount = shownSummary.rejectedCount ?? 0;
   const payerLabel = userName(filterPayer) ?? "this person";
+  // "Where it went": categories with approved spend left in them, largest first (an optimistic
+  // shift can add a category at the end, or reorder them). The split ignores the category filter,
+  // so shares are of its own total, not of `totalAmount` (which a picked category narrows).
+  const positiveCategories = (shownSummary.byCategory ?? []).filter((row) => row.amount > 0);
+  const categoryTotal = roundMoney(positiveCategories.reduce((sum, row) => sum + row.amount, 0));
+  const categoryShares = categoryTotal > 0 ? [...positiveCategories].sort((a, b) => b.amount - a.amount) : [];
 
   // The expense a link opened, when it isn't on the loaded pages: above the list, open.
   const pinnedBlock = pinnedShown && (
@@ -943,101 +1035,218 @@ export default function ExpensesPage() {
         }
       />
 
+      <TotalsSheet>
+        <TotalsFigure
+          lead
+          label={`Approved spend · ${periodLabel}`}
+          value={formatBaseCurrency(shownSummary.totalAmount)}
+          note={
+            filterApproval === "pending" || filterApproval === "rejected"
+              ? `${plural(shownSummary.totalExpenses, "approved expense")} · ${
+                  filterApproval === "pending" ? "expenses awaiting approval" : "rejected expenses"
+                } aren't in totals`
+              : `${plural(shownSummary.totalExpenses, "approved expense")}${isAdmin ? "" : " · your share"}`
+          }
+        />
+        {pendingCount > 0 && (
+          <TotalsFigure
+            label={APPROVAL_LABEL.pending}
+            value={formatBaseCurrency(shownSummary.pendingAmount ?? 0)}
+            note={`${plural(pendingCount, "expense")} · not in total`}
+            action={
+              isAdmin ? (
+                <Link href={APPROVALS_HREF} aria-label="Review expenses awaiting approval" className={totalsLinkClass}>
+                  Review
+                </Link>
+              ) : filterApproval !== "pending" ? (
+                <button
+                  type="button"
+                  onClick={() => setFilterApproval("pending")}
+                  aria-label="Show them: expenses awaiting approval"
+                  className={totalsLinkClass}
+                >
+                  Show them
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+        {shownSummary.companyAmount != null && shownSummary.pocketAmount != null ? (
+          <TotalsFigure
+            label="Paid from pocket"
+            value={formatBaseCurrency(shownSummary.pocketAmount)}
+            note={`Company paid ${formatBaseCurrency(shownSummary.companyAmount)}`}
+          />
+        ) : (
+          // The list failed to load: nothing to split.
+          <TotalsFigure
+            label="Paid from pocket"
+            value={
+              <>
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">Not available</span>
+              </>
+            }
+          />
+        )}
+        {rejectedCount > 0 && (
+          <TotalsFigure
+            label={APPROVAL_LABEL.rejected}
+            value={String(rejectedCount)}
+            note="Not in total"
+            action={
+              !isAdmin && filterApproval !== "rejected" ? (
+                <button
+                  type="button"
+                  onClick={() => setFilterApproval("rejected")}
+                  aria-label={`${rejectedCount} rejected — see why`}
+                  className={totalsLoudClass}
+                >
+                  See why
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+        {filterPayer && shownSummary.payerSpend && (
+          <TotalsFigure
+            label={`Paid by ${payerLabel}`}
+            value={formatBaseCurrency(shownSummary.payerSpend.totalSpend)}
+            note={`${formatBaseCurrency(shownSummary.payerSpend.pocketSpend)} pocket · ${formatBaseCurrency(shownSummary.payerSpend.companySpend)} company`}
+          />
+        )}
+      </TotalsSheet>
+
+      {categoryShares.length > 0 && (
+        <div role="group" aria-label="Approved spend by category" className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="mr-1 text-sm text-ink-3">Where it went</span>
+          {categoryShares.map((row) => {
+            const share = shareLabel(row.amount, categoryTotal);
+            // Uncategorised (no id) and deleted categories can't be filtered by.
+            const filterable = row.categoryId != null && categories.some((c) => c._id === row.categoryId);
+            const picked = filterable && filterCats.includes(row.categoryId!);
+            return filterable ? (
+              <CategoryTile
+                key={row.categoryId}
+                name={row.name}
+                categoryId={row.categoryId}
+                share={share}
+                pressed={picked}
+                onClick={() =>
+                  setFilterCats((prev) =>
+                    prev.includes(row.categoryId!) ? prev.filter((id) => id !== row.categoryId) : [...prev, row.categoryId!]
+                  )
+                }
+                aria-label={`${row.name}, ${share} of approved spend`}
+                title={
+                  picked
+                    ? `Stop filtering by ${row.name}`
+                    : filterCats.length > 0
+                      ? `Also show ${row.name}`
+                      : `Show only ${row.name}`
+                }
+              />
+            ) : (
+              <CategoryTile key={row.categoryId ?? "none"} name={row.name} categoryId={row.categoryId} share={share} />
+            );
+          })}
+        </div>
+      )}
+
       <div className="flex flex-col gap-3">
-        <form
-          aria-label="Filters"
-          onSubmit={(e) => e.preventDefault()}
-          className="flex flex-wrap items-end gap-3"
-        >
-          <Field label="Search" className="flex-[3_1_240px]">
-            <SearchInput value={searchInput} onValueChange={setSearchInput} placeholder="Title, vendor, note" />
-          </Field>
-          <Field label="Dates" icon={Calendar} className="flex-[1_1_150px]">
-            <select value={datePreset} onChange={(e) => setDatePreset(e.target.value)} className={selectClass}>
-              {datePresetOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </Field>
-          {datePreset === CUSTOM_DATE_PRESET && (
-            <>
-              <Field label="From" className="flex-[1_1_150px]">
-                <input
-                  type="date"
-                  value={customFrom}
-                  max={customTo || undefined}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="To" className="flex-[1_1_150px]">
-                <input
-                  type="date"
-                  value={customTo}
-                  min={customFrom || undefined}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-            </>
-          )}
-          <Field label="Department" icon={Building2} className="flex-[1_1_150px]">
-            <MultiSelect
-              options={departments.map((d) => ({ value: d._id, label: d.name }))}
-              selected={filterDepts}
-              onChange={setFilterDepts}
-              placeholder={`All ${departments.length}`}
-              listLabel="Filter by department"
-            />
-          </Field>
-          <Field label="Category" icon={Tag} className="flex-[1_1_150px]">
-            <MultiSelect
-              options={categories.map((c) => ({ value: c._id, label: c.name }))}
-              selected={filterCats}
-              onChange={setFilterCats}
-              placeholder={`All ${categories.length}`}
-              listLabel="Filter by category"
-            />
-          </Field>
-          {isAdmin && (
-            <Field label="Submitted by" icon={UserIcon} className="flex-[1_1_150px]">
-              <select value={filterUser} onChange={(e) => setFilterUser(e.target.value)} className={selectClass}>
-                <option value="">Anyone</option>
-                {users.map((u) => (
-                  <option key={u._id} value={u._id}>{u.name}</option>
-                ))}
-              </select>
+        {/* The pills and the filter controls sit on one bottom line. */}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <PillGroup
+            aria-label="Status"
+            options={approvalPillOptions(filterApproval, shownSummary)}
+            value={filterApproval}
+            onChange={setFilterApproval}
+          />
+          <form
+            aria-label="Filters"
+            onSubmit={(e) => e.preventDefault()}
+            className="flex flex-wrap items-end gap-x-2 gap-y-3"
+          >
+            <Field label="Search" className="w-[240px] max-w-full">
+              <SearchInput value={searchInput} onValueChange={setSearchInput} placeholder="Title, vendor, note" />
             </Field>
-          )}
-          <Field label="Status" icon={ClipboardCheck} className="flex-[1_1_150px]">
-            <select
-              value={filterApproval}
-              onChange={(e) => setFilterApproval(parseApprovalFilter(e.target.value) ?? "")}
-              className={selectClass}
-              title="Approval status. Only approved expenses count in the totals."
-            >
-              {APPROVAL_FILTER_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </Field>
-          {isAdmin && (
-            <Field label="Paid by" icon={Wallet} className="flex-[1_1_150px]">
-              <select
-                value={filterPayer}
-                onChange={(e) => setFilterPayer(e.target.value)}
-                className={selectClass}
-                title="Expenses counted towards this person in Spend by user"
-              >
-                <option value="">Anyone</option>
-                {users.map((u) => (
-                  <option key={u._id} value={u._id}>{u.name}</option>
+            <Field label="Dates" className="w-[180px]">
+              <IconSelect icon={Calendar} value={datePreset} onChange={(e) => setDatePreset(e.target.value)}>
+                {datePresetOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
-              </select>
+              </IconSelect>
             </Field>
-          )}
-          <GroupTripsSwitch checked={groupTrips} onToggle={toggleGroupTrips} />
-        </form>
+            {datePreset === CUSTOM_DATE_PRESET && (
+              <>
+                <Field label="From" className="w-[160px]">
+                  <input
+                    type="date"
+                    value={customFrom}
+                    max={customTo || undefined}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="To" className="w-[160px]">
+                  <input
+                    type="date"
+                    value={customTo}
+                    min={customFrom || undefined}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              </>
+            )}
+            <Field label="Department" className="w-[180px]">
+              <MultiSelect
+                options={departments.map((d) => ({ value: d._id, label: d.name }))}
+                selected={filterDepts}
+                onChange={setFilterDepts}
+                placeholder="All departments"
+                listLabel="Filter by department"
+                icon={<Building2 aria-hidden="true" size={16} strokeWidth={ICON_STROKE} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ink-3" />}
+              />
+            </Field>
+            <Field label="Category" className="w-[180px]">
+              <MultiSelect
+                options={categories.map((c) => ({ value: c._id, label: c.name }))}
+                selected={filterCats}
+                onChange={setFilterCats}
+                placeholder="All categories"
+                listLabel="Filter by category"
+                icon={<Tag aria-hidden="true" size={16} strokeWidth={ICON_STROKE} className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ink-3" />}
+              />
+            </Field>
+            {isAdmin && (
+              <Field label="Submitted by" className="w-[180px]">
+                <IconSelect icon={UserIcon} value={filterUser} onChange={(e) => setFilterUser(e.target.value)}>
+                  <option value="">Anyone</option>
+                  {users.map((u) => (
+                    <option key={u._id} value={u._id}>{u.name}</option>
+                  ))}
+                </IconSelect>
+              </Field>
+            )}
+            {isAdmin && (
+              <Field label="Paid by" className="w-[180px]">
+                <IconSelect
+                  icon={Wallet}
+                  value={filterPayer}
+                  onChange={(e) => setFilterPayer(e.target.value)}
+                  title="Expenses counted towards this person in Spend by user"
+                >
+                  <option value="">Anyone</option>
+                  {users.map((u) => (
+                    <option key={u._id} value={u._id}>{u.name}</option>
+                  ))}
+                </IconSelect>
+              </Field>
+            )}
+            <GroupTripsSwitch checked={groupTrips} onToggle={toggleGroupTrips} />
+          </form>
+        </div>
 
         {hasAnyFilter && (
           <div className="flex flex-wrap items-center gap-2">
@@ -1061,80 +1270,6 @@ export default function ExpensesPage() {
           </div>
         )}
       </div>
-
-      <StatBand>
-        <Stat
-          headline
-          label={`${periodLabel} total`}
-          value={formatBaseCurrency(shownSummary.totalAmount)}
-          sub={
-            filterApproval === "pending" || filterApproval === "rejected"
-              ? `${plural(shownSummary.totalExpenses, "approved expense")} · ${
-                  filterApproval === "pending" ? "expenses awaiting approval" : "rejected expenses"
-                } aren't in totals`
-              : `${plural(shownSummary.totalExpenses, "approved expense")}${isAdmin ? "" : " · your share"}`
-          }
-          action={
-            !isAdmin && rejectedCount > 0 && filterApproval !== "rejected" ? (
-              <button
-                type="button"
-                onClick={() => setFilterApproval("rejected")}
-                className={cn(
-                  "inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-control text-[13px] font-medium text-danger hover:text-ink",
-                  transition,
-                  focusRing
-                )}
-              >
-                <CircleX aria-hidden="true" size={14} strokeWidth={ICON_STROKE} />
-                {rejectedCount} rejected — see why
-              </button>
-            ) : undefined
-          }
-        />
-        {pendingCount > 0 && (
-          <Stat
-            label={APPROVAL_LABEL.pending}
-            icon={Clock3}
-            value={formatBaseCurrency(shownSummary.pendingAmount ?? 0)}
-            sub={`${plural(pendingCount, "expense")} · not in total`}
-            action={
-              isAdmin ? (
-                <Link href={APPROVALS_HREF} aria-label="Review expenses awaiting approval" className={textButtonClass}>
-                  Review
-                </Link>
-              ) : filterApproval !== "pending" ? (
-                <button
-                  type="button"
-                  onClick={() => setFilterApproval("pending")}
-                  aria-label="Show them: expenses awaiting approval"
-                  className={cn(textButtonClass, "cursor-pointer")}
-                >
-                  Show them
-                </button>
-              ) : undefined
-            }
-          />
-        )}
-        <BandCell label="Company · pocket">
-          {shownSummary.companyAmount != null && shownSummary.pocketAmount != null ? (
-            <SplitBar company={shownSummary.companyAmount} pocket={shownSummary.pocketAmount} />
-          ) : (
-            // The list failed to load: nothing to split.
-            <span className="text-sm text-ink-3">
-              <span aria-hidden="true">—</span>
-              <span className="sr-only">Not available</span>
-            </span>
-          )}
-        </BandCell>
-        {filterPayer && shownSummary.payerSpend && (
-          <Stat
-            label={`Paid by ${payerLabel}`}
-            icon={UserIcon}
-            value={formatBaseCurrency(shownSummary.payerSpend.totalSpend)}
-            sub={`${formatBaseCurrency(shownSummary.payerSpend.pocketSpend)} pocket · ${formatBaseCurrency(shownSummary.payerSpend.companySpend)} company`}
-          />
-        )}
-      </StatBand>
 
       <div className={cn("flex items-start gap-5", sidePanel ? "flex-nowrap" : "flex-wrap")}>
         <section

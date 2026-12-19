@@ -33,7 +33,7 @@ import EmptyState from "@/components/ui/EmptyState";
 import Field, { selectClass } from "@/components/ui/Field";
 import SearchInput from "@/components/ui/SearchInput";
 import { InlineLoader } from "@/components/ui/Spinner";
-import { ExpenseListSkeleton } from "@/components/ui/Skeleton";
+import { ReviewQueueSkeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/components/ui/cn";
 import { panelClass, panelPadX } from "@/components/ui/styles";
 import ExpenseDetail from "@/components/expenses/ledger/ExpenseDetail";
@@ -487,7 +487,7 @@ export default function ApprovalsPage() {
   }, [isAdmin]);
 
   if (!isAdmin) return null;
-  if (loading) return <ExpenseListSkeleton />;
+  if (loading) return <ReviewQueueSkeleton />;
 
   const age = isFiltered ? null : oldestAge(queue.oldestPendingAt);
   const meta = [
@@ -589,6 +589,7 @@ export default function ApprovalsPage() {
     body = (
       <>
         <LedgerHead
+          variant="review"
           select={
             showCheckboxes ? (
               selectable.length > 0 ? (

@@ -58,16 +58,16 @@ describe("InlineLoader", () => {
 });
 
 describe("Spinner tone", () => {
-  it("defaults to the accent ring", () => {
+  it("defaults to the blue (link) ring", () => {
     render(<Spinner />);
-    expect(screen.getByRole("status")).toHaveClass("border-accent/20", "border-t-accent");
+    expect(screen.getByRole("status")).toHaveClass("border-link/20", "border-t-link");
   });
 
   it("follows the text colour with tone=current", () => {
     render(<Spinner tone="current" />);
     const ring = screen.getByRole("status");
     expect(ring).toHaveClass("border-current", "border-r-transparent");
-    expect(ring).not.toHaveClass("border-t-accent");
+    expect(ring).not.toHaveClass("border-t-link");
   });
 
   it("is a span, valid inside a button", () => {
