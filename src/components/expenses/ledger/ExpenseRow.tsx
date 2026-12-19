@@ -8,13 +8,15 @@ import { NOT_IN_TOTALS_SR, effectiveApprovalStatus } from "@/lib/approval";
 import { isExpenseSource } from "@/lib/expense";
 import { travelTypeLabel } from "@/lib/trip";
 import { IconButton } from "@/components/ui/Button";
+import Avatar from "@/components/ui/Avatar";
 import CategoryGlyph from "@/components/ui/CategoryGlyph";
+import CategoryTile from "@/components/ui/CategoryTile";
 import Checkbox from "@/components/ui/Checkbox";
 import { cn } from "@/components/ui/cn";
 import { ledgerPad, peerFocusRing, rowClass, rowSelectedClass, target24, transition, ICON_STROKE } from "@/components/ui/styles";
 import { TravelGlyph } from "@/components/trips/TravelTypeIcon";
 import ExpenseDetail, { type ExpenseActions } from "@/components/expenses/ledger/ExpenseDetail";
-import PaymentMark from "@/components/expenses/ledger/PaymentMark";
+import PaymentMark, { paymentShortLabel } from "@/components/expenses/ledger/PaymentMark";
 import SourceMark from "@/components/expenses/ledger/SourceMark";
 import ApprovalBadge from "@/components/expenses/ApprovalBadge";
 import { relativeTime, submittedAt } from "@/components/approvals/approval-format";
@@ -27,11 +29,28 @@ import Money from "@/components/ui/Money";
  * Ledger rows lay out against their list's width, not the viewport: the
  * list sets `[container-type:inline-size]` (see LEDGER_CONTAINER) and these
  * class lists switch at 620px (the expenses ledger) or 560px (a trip's days).
+ * The Expenses register adds a third step at 900px: Date | Expense |
+ * Submitted by | Category | Paid | Status | Amount.
  * They're literal so Tailwind generates them.
  */
 export const LEDGER_CONTAINER = "[container-type:inline-size]";
 
 const LAYOUT = {
+  /**
+   * The Expenses register (the default "ledger" variant): 2 columns below
+   * 620px, today's 4 between 620px and 900px, 7 from 900px. `reg` cells show
+   * only from 900px (hidden cells take no grid track), `mid` only between 620px
+   * and 900px, `belowReg` (sub-line marks the register gives a column) below 900px.
+   */
+  register: {
+    grid: "grid-cols-[28px_minmax(0,1fr)_auto] [@container(min-width:620px)]:grid-cols-[56px_minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(104px,auto)] [@container(min-width:620px)]:gap-x-4 [@container(min-width:900px)]:grid-cols-[56px_minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(7.5rem,0.8fr)_9.5rem_minmax(112px,auto)]",
+    narrow: "[@container(min-width:620px)]:hidden",
+    wide: "hidden [@container(min-width:620px)]:flex",
+    mid: "hidden [@container(min-width:620px)]:flex [@container(min-width:900px)]:hidden",
+    reg: "hidden [@container(min-width:900px)]:flex",
+    belowReg: "[@container(min-width:900px)]:hidden",
+  },
+  /** The review queue without checkboxes: the plain 4-column ledger. */
   ledger: {
     grid: "grid-cols-[28px_minmax(0,1fr)_auto] [@container(min-width:620px)]:grid-cols-[56px_minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(104px,auto)] [@container(min-width:620px)]:gap-x-4",
     narrow: "[@container(min-width:620px)]:hidden",
@@ -52,11 +71,13 @@ const LAYOUT = {
 
 /**
  * Column heads for the expenses ledger; hidden when the rows collapse to two
- * columns. With `select` (a select-all `SelectAllCheckbox`) it lines up with
- * review rows, and the select-all stays on show at every width.
+ * columns. By default they match the Expenses register's rows (4 columns, 7
+ * from 900px); `variant="review"` matches review rows without a checkbox. With
+ * `select` (a select-all `SelectAllCheckbox`) it lines up with review rows,
+ * and the select-all stays on show at every width.
  */
-export function LedgerHead({ select }: { select?: ReactNode } = {}) {
-  if (!select) {
+export function LedgerHead({ select, variant = "ledger" }: { select?: ReactNode; variant?: "ledger" | "review" } = {}) {
+  if (!select && variant === "review") {
     return (
       <div
         aria-hidden="true"
@@ -69,6 +90,29 @@ export function LedgerHead({ select }: { select?: ReactNode } = {}) {
         <span className="cap">Date</span>
         <span className="cap">Expense</span>
         <span className="cap">Category · Department</span>
+        <span className="cap text-right">Amount</span>
+      </div>
+    );
+  }
+  if (!select) {
+    const reg = LAYOUT.register;
+    return (
+      <div
+        aria-hidden="true"
+        className={cn(
+          "hidden items-center gap-x-4 border-t border-rule bg-sunk py-2 text-ink-3 [@container(min-width:620px)]:grid",
+          ledgerPad(),
+          reg.grid
+        )}
+      >
+        <span className="cap">Date</span>
+        <span className="cap">Expense</span>
+        <span className={cn("cap", reg.reg)}>Submitted by</span>
+        <span className="cap">
+          Category<span className={reg.belowReg}> · Department</span>
+        </span>
+        <span className={cn("cap", reg.reg)}>Paid</span>
+        <span className={cn("cap", reg.reg)}>Status</span>
         <span className="cap text-right">Amount</span>
       </div>
     );
@@ -175,7 +219,9 @@ interface ExpenseRowProps extends ExpenseActions {
   selected: boolean;
   onSelect: () => void;
   /**
-   * "ledger": date · expense · category · amount. "trip": travel type · expense · amount.
+   * "ledger": the Expenses register: date · expense · category · amount, and
+   * from a 900px list also submitted by, paid and status.
+   * "trip": travel type · expense · amount.
    * "review": the ledger for the review queue: "submitted … ago" in the sub-line,
    * plus a leading checkbox while `selection` is given.
    */
@@ -222,8 +268,11 @@ export default function ExpenseRow({
   const modifiable = !canModify || canModify(expense);
   const isReview = variant === "review";
   const checkable = isReview && Boolean(selection);
-  const layout = checkable ? LAYOUT.review : LAYOUT[isReview ? "ledger" : (variant as "ledger" | "trip")];
   const isTrip = variant === "trip";
+  /** The Expenses register: extra columns from a 900px list. */
+  const isRegister = variant === "ledger";
+  const layout = checkable ? LAYOUT.review : isReview ? LAYOUT.ledger : isTrip ? LAYOUT.trip : LAYOUT.register;
+  const reg = LAYOUT.register;
   const status = effectiveApprovalStatus(expense);
   // The queue lists only pending expenses, so it doesn't badge (or mute) each one.
   const flagStatus = status !== "approved" && !(isReview && status === "pending");
@@ -251,6 +300,9 @@ export default function ExpenseRow({
       : null;
   const narrowSubText = [narrowSub, submittedText, ownText].filter(Boolean).join(" · ");
   const wideSub = [payer, isTrip && showDate && date, submittedText, ownText].filter(Boolean).join(" · ");
+  // The register's own Submitted by and Paid columns name the submitter and
+  // the source; the sub-line names the payers only when several people paid.
+  const regSub = expense.paymentSource === "multiple" && payer ? `Paid by ${payer}` : "";
 
   return (
     <div className={cn(selected && inlineDetail && "border-b border-rule-2")} data-expense-row={expense._id}>
@@ -297,7 +349,7 @@ export default function ExpenseRow({
                 "ell min-w-0 cursor-pointer text-left font-medium text-ink",
                 // The button's box covers the whole row, so a click anywhere opens it.
                 "after:absolute after:inset-0 focus-visible:outline-none",
-                "focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-accent focus-visible:after:[outline-offset:-2px]"
+                "focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-focus focus-visible:after:[outline-offset:-2px]"
               )}
             >
               {expense.title}
@@ -317,10 +369,13 @@ export default function ExpenseRow({
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-3">
-            {flagStatus && <ApprovalBadge status={status} className="shrink-0" />}
+            {flagStatus && <ApprovalBadge status={status} className={cn("shrink-0", isRegister && reg.belowReg)} />}
             {/* Above the title button's row-wide layer, so the chip's name shows
                 on hover. A click here still opens the row. */}
-            <span className="relative z-10 inline-flex shrink-0 cursor-pointer" onClick={onSelect}>
+            <span
+              className={cn("relative z-10 inline-flex shrink-0 cursor-pointer", isRegister && reg.belowReg)}
+              onClick={onSelect}
+            >
               <PaymentMark expense={expense} />
             </span>
             {isExpenseSource(expense.source) && (
@@ -329,7 +384,14 @@ export default function ExpenseRow({
               </span>
             )}
             <span className={cn("ell", layout.narrow)}>{narrowSubText}</span>
-            <span className={cn("ell", layout.wide)}>{wideSub}</span>
+            {isRegister ? (
+              <>
+                <span className={cn("ell", reg.mid)}>{wideSub}</span>
+                <span className={cn("ell", reg.reg)}>{regSub}</span>
+              </>
+            ) : (
+              <span className={cn("ell", layout.wide)}>{wideSub}</span>
+            )}
           </span>
           {trip && (
             <Link
@@ -348,13 +410,43 @@ export default function ExpenseRow({
           )}
         </span>
 
-        {!isTrip && (
+        {isRegister && (
+          <span className={cn("min-w-0 items-center gap-2 text-sm text-ink", reg.reg)}>
+            <Avatar name={expense.createdBy?.name} photoURL={expense.createdBy?.photoURL} size={28} />
+            <span className="ell">{expense.createdBy?.name}</span>
+          </span>
+        )}
+
+        {isRegister && (
+          <span className={cn("min-w-0 flex-col items-start gap-0.5", layout.wide)}>
+            {expense.category?.name && (
+              <CategoryTile name={expense.category.name} categoryId={expense.category._id} />
+            )}
+            <span className="ell max-w-full text-xs text-ink-3">{expense.department?.name}</span>
+          </span>
+        )}
+
+        {isReview && (
           <span className={cn("min-w-0 items-center gap-2.5", layout.wide)}>
             <CategoryGlyph name={expense.category?.name} size="sm" />
             <span className="flex min-w-0 flex-col gap-px">
               <span className="ell">{expense.category?.name}</span>
               <span className="ell text-xs text-ink-3">{expense.department?.name}</span>
             </span>
+          </span>
+        )}
+
+        {isRegister && (
+          <span className={cn("min-w-0 items-center gap-1.5 text-sm text-ink-2", reg.reg)}>
+            <PaymentMark expense={expense} decorative />
+            <span className="ell">{paymentShortLabel(expense)}</span>
+          </span>
+        )}
+
+        {/* Every status has its badge here; below 900px only the sub-line flags what isn't approved. */}
+        {isRegister && (
+          <span data-row-status="" className={cn("min-w-0 items-center", reg.reg)}>
+            <ApprovalBadge status={status} showApproved />
           </span>
         )}
 

@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/styles";
 
 const classes = (s: string) => s.split(/\s+/).filter(Boolean);
-const ring = "focus-visible:shadow-[0_0_0_2px_rgb(var(--accent))]";
+const ring = "focus-visible:shadow-[0_0_0_2px_rgb(var(--focus))]";
 
 describe("form control classes", () => {
   it.each([
@@ -51,7 +51,7 @@ describe("form control classes", () => {
 describe("link classes", () => {
   it("dims a disabled link button and drops its hover colour", () => {
     expect(classes(linkClass)).toEqual(
-      expect.arrayContaining(["disabled:cursor-not-allowed", "disabled:opacity-50", "disabled:hover:text-accent"])
+      expect.arrayContaining(["disabled:cursor-not-allowed", "disabled:opacity-50", "disabled:hover:text-link"])
     );
   });
 

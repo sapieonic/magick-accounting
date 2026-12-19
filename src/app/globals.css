@@ -1,48 +1,79 @@
-@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap");
+/* Hallmark · v2.0.0 · redesign: full · shape: app screen · scope: app · theme: hum (by request) · genre: playful · screen: the Expenses register, totals on a torn pear sheet, categories as card-stock tiles · states: loading, empty, error (existing) */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: P, Chillax has no verified tabular figures, so table amounts align right rather than by digit; app density holds card stock at 40 to 44px, not the theme's 54px */
+/* Hum runs Chillax from head to label (Fontshare, free for commercial use). */
+@import url("https://api.fontshare.com/v2/css?f[]=chillax@400,500,600&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /*
- * Ledger tokens (graphite + ledger green). Values are space-separated RGB channels so
+ * Hum tokens (Hallmark's cut-paper theme), kept under the Ledger token names. Values are space-separated RGB channels so
  * Tailwind can apply alpha (`bg-accent/10`). See docs/design/ledger.md.
  */
 @layer base {
   :root {
-    /* Graphite: near-neutral greys with the faintest warmth, like ledger paper. */
-    --bg: 247 247 245; /* #F7F7F5 */
-    --surface: 255 255 255; /* #FFFFFF */
-    --sunk: 240 240 237; /* #F0F0ED */
-    --ink: 23 23 22; /* #171716 */
-    --ink-2: 74 74 70; /* #4A4A46 */
-    --ink-3: 100 100 94; /* #64645E  >= 5:1 on surface, bg, sunk, hover and the soft tints */
-    --rule: 226 226 221; /* #E2E2DD */
-    --rule-2: 237 237 233; /* #EDEDE9 */
-    --control-line: 138 138 131; /* #8A8A83  form control borders: >= 3:1 on surface, bg and sunk */
-    /* Ledger green: the one accent. Primary action, selection, the figure that matters. */
-    --accent: 26 107 76; /* #1A6B4C  6.4:1 with white */
-    --accent-ink: 255 255 255; /* text on accent fills */
-    --accent-hover: 20 89 63; /* #14593F */
-    --accent-soft: 230 241 235; /* #E6F1EB  selected row */
-    --accent-line: 168 204 186; /* #A8CCBA */
-    --bar: 218 218 212; /* #DADAD4  neutral chart bars */
-    --hover: 244 244 241; /* #F4F4F1 */
-    /* The rail (sidebar) follows the theme: a step below the page in light. */
-    --rail: 241 241 238; /* #F1F1EE */
-    --rail-active: 255 255 255; /* active row: the surface, lifted by a hairline */
-    --rail-line: 226 226 221;
-    --overlay: 12 12 11; /* dialog / drawer backdrop, used with /alpha */
-    --amber: 143 69 5; /* #8F4505  text */
-    --pocket: 217 138 43; /* #D98A2B  fill */
+    /* Hum: grained cream paper, blue-black ink, pear for the action, blue for links, coral and mint
+       for state. Values are the theme's OKLCH tokens converted to sRGB channels (see docs/design/ledger.md). */
+    --bg: 247 245 236; /* oklch(97% 0.012 95) */
+    --surface: 252 251 246; /* oklch(98.8% 0.007 95) */
+    --sunk: 240 237 224; /* oklch(94.5% 0.018 95) */
+    --ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --ink-2: 39 44 50; /* oklch(29% 0.014 255) */
+    --ink-3: 86 91 99; /* oklch(47% 0.014 255)  >= 5.8:1 on bg, surface and sunk */
+    --rule: 215 212 201; /* oklch(87% 0.016 95) */
+    --rule-2: 228 225 214; /* oklch(91% 0.016 95) */
+    --control-line: 117 123 131; /* oklch(58% 0.014 255)  form control borders: >= 3:1 on surface, bg and sunk */
+    --accent: 247 210 26; /* oklch(87% 0.175 96)  pear: fills only (primary action, selection, the figure that matters); never text */
+    --accent-ink: 18 22 28; /* oklch(20% 0.014 255)  text on pear fills */
+    --accent-hover: 237 200 0; /* oklch(84% 0.175 96) */
+    --accent-soft: 250 239 194; /* oklch(95% 0.06 96) */
+    --accent-line: 201 160 0; /* oklch(72% 0.16 92) */
+    --bar: 219 216 201; /* oklch(88% 0.02 95) */
+    --hover: 243 240 229; /* oklch(95.5% 0.015 95) */
+    --rail: 240 237 224; /* oklch(94.5% 0.018 95) */
+    --rail-active: 252 251 246; /* oklch(98.8% 0.007 95) */
+    --rail-line: 215 212 201; /* oklch(87% 0.016 95) */
+    --overlay: 18 22 28; /* oklch(20% 0.014 255) */
+    --amber: 132 80 17; /* oklch(48% 0.1 65) */
+    --pocket: 217 172 105; /* oklch(77% 0.1 76) */
+    --amber-soft: 251 233 198; /* oklch(94% 0.05 85) */
+    --success: 0 113 62; /* oklch(48% 0.12 155) */
+    --success-soft: 200 241 209; /* oklch(92% 0.06 152) */
+    --danger: 179 34 40; /* oklch(50% 0.18 25) */
+    --danger-soft: 255 221 218; /* oklch(93% 0.045 22) */
+    --link: 0 100 190; /* oklch(50% 0.17 250)  blue: links and link-buttons */
+    --focus: 0 100 190; /* oklch(50% 0.17 250)  blue: the focus ring */
+    --fringe: 254 252 248; /* oklch(99.2% 0.006 95)  the pale fibre showing along a torn paper edge */
+    --paper-edge: 210 198 170; /* oklch(83% 0.04 88)  the card-stock edge under a secondary control */
+    --cat-blue: 0 100 190; /* oklch(50% 0.17 250) */
+    --cat-blue-edge: 0 70 148; /* oklch(40% 0.15 252) */
+    --cat-blue-ink: 252 251 246; /* oklch(98.8% 0.007 95) */
+    --cat-coral: 255 94 99; /* oklch(70% 0.2 22) */
+    --cat-coral-edge: 211 58 62; /* oklch(58% 0.19 24) */
+    --cat-coral-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-mint: 112 224 147; /* oklch(82% 0.15 152) */
+    --cat-mint-edge: 79 183 114; /* oklch(70% 0.14 152) */
+    --cat-mint-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-pear: 247 210 26; /* oklch(87% 0.175 96) */
+    --cat-pear-edge: 201 160 0; /* oklch(72% 0.16 92) */
+    --cat-pear-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-sand: 217 172 105; /* oklch(77% 0.1 76) */
+    --cat-sand-edge: 184 136 72; /* oklch(66% 0.1 72) */
+    --cat-sand-ink: 18 22 28; /* oklch(20% 0.014 255) */
     --telegram: 26 134 190; /* #1A86BE  Telegram mark; >= 3.4:1 on surface, hover and the selected row */
-    --amber-soft: 248 236 220; /* #F8ECDC */
-    --success: 30 112 64; /* #1E7040 */
-    --success-soft: 224 241 229; /* #E0F1E5 */
-    --danger: 180 35 24; /* #B42318 */
-    --danger-soft: 251 231 228; /* #FBE7E4 */
-    --tint: rgba(23, 23, 22, 0.035);
-    --tint-2: rgba(23, 23, 22, 0.06);
+    --tint: rgba(18, 22, 28, 0.035);
+    --tint-2: rgba(18, 22, 28, 0.06);
+
+    /* Paper: a fine fractal grain and a long turbulence fibre, laid over every paper, card and pear fill
+       (.grain). Generated, never a picture. */
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .14 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.004 .09' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .96 0 0 0 .22 -.06'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+    /* A torn bottom edge (seeded value noise) and its fibre twin, a few px proud (.torn-sheet). */
+    --tear: polygon(0 0, 100% 0, 100.00% calc(100% - 3.0px), 98.33% calc(100% - 7.7px), 96.67% calc(100% - 9.6px), 95.00% calc(100% - 5.4px), 93.33% calc(100% - 6.4px), 91.67% calc(100% - 4.8px), 90.00% calc(100% - 11.8px), 88.33% calc(100% - 7.6px), 86.67% calc(100% - 7.8px), 85.00% calc(100% - 5.3px), 83.33% calc(100% - 4.0px), 81.67% calc(100% - 10.3px), 80.00% calc(100% - 11.1px), 78.33% calc(100% - 7.1px), 76.67% calc(100% - 5.2px), 75.00% calc(100% - 5.2px), 73.33% calc(100% - 4.7px), 71.67% calc(100% - 5.9px), 70.00% calc(100% - 3.9px), 68.33% calc(100% - 10.3px), 66.67% calc(100% - 7.8px), 65.00% calc(100% - 10.6px), 63.33% calc(100% - 9.6px), 61.67% calc(100% - 3.7px), 60.00% calc(100% - 7.9px), 58.33% calc(100% - 4.2px), 56.67% calc(100% - 10.8px), 55.00% calc(100% - 7.2px), 53.33% calc(100% - 7.2px), 51.67% calc(100% - 7.1px), 50.00% calc(100% - 5.1px), 48.33% calc(100% - 3.1px), 46.67% calc(100% - 3.2px), 45.00% calc(100% - 11.9px), 43.33% calc(100% - 11.2px), 41.67% calc(100% - 10.1px), 40.00% calc(100% - 8.1px), 38.33% calc(100% - 9.9px), 36.67% calc(100% - 8.6px), 35.00% calc(100% - 6.1px), 33.33% calc(100% - 6.4px), 31.67% calc(100% - 5.4px), 30.00% calc(100% - 6.2px), 28.33% calc(100% - 8.8px), 26.67% calc(100% - 6.3px), 25.00% calc(100% - 3.5px), 23.33% calc(100% - 7.8px), 21.67% calc(100% - 4.4px), 20.00% calc(100% - 7.1px), 18.33% calc(100% - 6.0px), 16.67% calc(100% - 4.7px), 15.00% calc(100% - 3.6px), 13.33% calc(100% - 11.9px), 11.67% calc(100% - 7.9px), 10.00% calc(100% - 3.8px), 8.33% calc(100% - 11.9px), 6.67% calc(100% - 6.9px), 5.00% calc(100% - 9.3px), 3.33% calc(100% - 4.7px), 1.67% calc(100% - 7.9px), 0.00% calc(100% - 12.0px));
+    --tear-fringe: polygon(0 0, 100% 0, 100.00% calc(100% - 0.0px), 98.33% calc(100% - 4.7px), 96.67% calc(100% - 6.6px), 95.00% calc(100% - 2.4px), 93.33% calc(100% - 3.4px), 91.67% calc(100% - 1.8px), 90.00% calc(100% - 8.8px), 88.33% calc(100% - 4.6px), 86.67% calc(100% - 4.8px), 85.00% calc(100% - 2.3px), 83.33% calc(100% - 1.0px), 81.67% calc(100% - 7.3px), 80.00% calc(100% - 8.1px), 78.33% calc(100% - 4.1px), 76.67% calc(100% - 2.2px), 75.00% calc(100% - 2.2px), 73.33% calc(100% - 1.7px), 71.67% calc(100% - 2.9px), 70.00% calc(100% - 0.9px), 68.33% calc(100% - 7.3px), 66.67% calc(100% - 4.8px), 65.00% calc(100% - 7.6px), 63.33% calc(100% - 6.6px), 61.67% calc(100% - 0.7px), 60.00% calc(100% - 4.9px), 58.33% calc(100% - 1.2px), 56.67% calc(100% - 7.8px), 55.00% calc(100% - 4.2px), 53.33% calc(100% - 4.2px), 51.67% calc(100% - 4.1px), 50.00% calc(100% - 2.1px), 48.33% calc(100% - 0.1px), 46.67% calc(100% - 0.2px), 45.00% calc(100% - 8.9px), 43.33% calc(100% - 8.2px), 41.67% calc(100% - 7.1px), 40.00% calc(100% - 5.1px), 38.33% calc(100% - 6.9px), 36.67% calc(100% - 5.6px), 35.00% calc(100% - 3.1px), 33.33% calc(100% - 3.4px), 31.67% calc(100% - 2.4px), 30.00% calc(100% - 3.2px), 28.33% calc(100% - 5.8px), 26.67% calc(100% - 3.3px), 25.00% calc(100% - 0.5px), 23.33% calc(100% - 4.8px), 21.67% calc(100% - 1.4px), 20.00% calc(100% - 4.1px), 18.33% calc(100% - 3.0px), 16.67% calc(100% - 1.7px), 15.00% calc(100% - 0.6px), 13.33% calc(100% - 8.9px), 11.67% calc(100% - 4.9px), 10.00% calc(100% - 0.8px), 8.33% calc(100% - 8.9px), 6.67% calc(100% - 3.9px), 5.00% calc(100% - 6.3px), 3.33% calc(100% - 1.7px), 1.67% calc(100% - 4.9px), 0.00% calc(100% - 9.0px));
+    /* Paper lit from the top left: stacked drop shadows falling down and right. */
+    --shadow-paper: drop-shadow(0 0 0.6px rgb(18 22 28 / 0.32)) drop-shadow(1.5px 2.5px 1.5px rgb(18 22 28 / 0.1)) drop-shadow(6px 14px 16px rgb(18 22 28 / 0.13));
 
     --pad: clamp(16px, 2.6vw, 40px);
     /* Height of the fixed mobile tab bar (MobileTabBar: 48px tab + 6px top
@@ -67,36 +98,59 @@
   }
 
   .dark {
-    --bg: 17 17 16; /* #111110 */
-    --surface: 23 23 22; /* #171716 */
-    --sunk: 31 31 29; /* #1F1F1D */
-    --ink: 237 237 233; /* #EDEDE9 */
-    --ink-2: 184 184 178; /* #B8B8B2 */
-    --ink-3: 145 145 139; /* #91918B */
-    --rule: 44 44 41; /* #2C2C29 */
-    --rule-2: 34 34 32; /* #222220 */
-    --control-line: 110 110 104; /* #6E6E68 */
-    --accent: 94 191 146; /* #5EBF92 */
-    --accent-ink: 7 26 17; /* #071A11 */
-    --accent-hover: 124 207 168; /* #7CCFA8 */
-    --accent-soft: 24 46 35; /* #182E23 */
-    --accent-line: 45 92 70; /* #2D5C46 */
-    --bar: 58 58 54; /* #3A3A36 */
-    --hover: 29 29 27; /* #1D1D1B */
-    --rail: 13 13 12; /* #0D0D0C */
-    --rail-active: 31 31 29;
-    --rail-line: 36 36 34;
-    --overlay: 0 0 0; /* black: the page is already near-black, so a tinted backdrop wouldn't show */
-    --amber: 240 168 96; /* #F0A860 */
-    --pocket: 228 156 84; /* #E49C54 */
-    --telegram: 34 158 217; /* #229ED9  Telegram blue; >= 4.7:1 on surface and the selected row */
-    --amber-soft: 56 39 21; /* #382715 */
-    --success: 110 200 140;
-    --success-soft: 21 46 30;
-    --danger: 245 135 122;
-    --danger-soft: 64 24 21;
-    --tint: rgba(237, 237, 233, 0.04);
-    --tint-2: rgba(237, 237, 233, 0.08);
+    --bg: 13 18 24; /* oklch(18% 0.014 255) */
+    --surface: 22 27 33; /* oklch(22% 0.014 255) */
+    --sunk: 30 35 42; /* oklch(25.5% 0.014 255) */
+    --ink: 241 239 230; /* oklch(95% 0.012 95) */
+    --ink-2: 205 203 194; /* oklch(84% 0.012 95) */
+    --ink-3: 161 158 150; /* oklch(70% 0.012 95)  >= 5.8:1 on bg, surface and sunk */
+    --rule: 46 51 58; /* oklch(32% 0.014 255) */
+    --rule-2: 34 39 45; /* oklch(27% 0.014 255) */
+    --control-line: 108 113 121; /* oklch(55% 0.014 255)  form control borders: >= 3.2:1 on surface, bg and sunk */
+    --accent: 247 210 26; /* oklch(87% 0.175 96)  pear: fills only (primary action, selection, the figure that matters); never text */
+    --accent-ink: 18 22 28; /* oklch(20% 0.014 255)  text on pear fills */
+    --accent-hover: 254 221 77; /* oklch(90% 0.16 96) */
+    --accent-soft: 60 50 7; /* oklch(32% 0.06 96) */
+    --accent-line: 139 110 0; /* oklch(55% 0.12 92) */
+    --bar: 56 62 69; /* oklch(36% 0.014 255) */
+    --hover: 32 36 43; /* oklch(26% 0.014 255) */
+    --rail: 7 11 17; /* oklch(15% 0.014 255) */
+    --rail-active: 30 35 42; /* oklch(25.5% 0.014 255) */
+    --rail-line: 36 41 48; /* oklch(28% 0.014 255) */
+    --overlay: 0 0 0; /* oklch(0% 0 0) */
+    --amber: 235 178 95; /* oklch(80% 0.12 75) */
+    --pocket: 222 160 82; /* oklch(75% 0.12 70) */
+    --amber-soft: 66 47 19; /* oklch(32% 0.05 75) */
+    --success: 113 215 144; /* oklch(80% 0.14 152) */
+    --success-soft: 24 59 35; /* oklch(32% 0.06 152) */
+    --danger: 255 132 125; /* oklch(75% 0.15 25) */
+    --danger-soft: 81 35 32; /* oklch(32% 0.07 25) */
+    --link: 106 179 253; /* oklch(75% 0.13 250)  blue: links and link-buttons */
+    --focus: 106 179 253; /* oklch(75% 0.13 250)  blue: the focus ring */
+    --fringe: 41 46 53; /* oklch(30% 0.014 255)  the pale fibre showing along a torn paper edge */
+    --paper-edge: 4 8 13; /* oklch(13% 0.014 255)  the card-stock edge under a secondary control */
+    --cat-blue: 0 108 196; /* oklch(52% 0.16 250) */
+    --cat-blue-edge: 0 88 168; /* oklch(46% 0.15 252) */
+    --cat-blue-ink: 252 251 246; /* oklch(98.8% 0.007 95) */
+    --cat-coral: 255 110 112; /* oklch(72% 0.18 22) */
+    --cat-coral-edge: 215 71 72; /* oklch(60% 0.18 24) */
+    --cat-coral-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-mint: 106 209 138; /* oklch(78% 0.14 152) */
+    --cat-mint-edge: 74 169 105; /* oklch(66% 0.13 152) */
+    --cat-mint-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-pear: 247 210 26; /* oklch(87% 0.175 96) */
+    --cat-pear-edge: 192 154 0; /* oklch(70% 0.15 92) */
+    --cat-pear-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --cat-sand: 210 165 99; /* oklch(75% 0.1 76) */
+    --cat-sand-edge: 174 127 63; /* oklch(63% 0.1 72) */
+    --cat-sand-ink: 18 22 28; /* oklch(20% 0.014 255) */
+    --telegram: 34 158 217; /* #229ED9  Telegram blue; 5.7:1 on surface, >= 4:1 on the selected row (an icon: 3:1 needed) */
+    --tint: rgba(241, 239, 230, 0.04);
+    --tint-2: rgba(241, 239, 230, 0.08);
+
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 .96 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --fibre: none;
+    --shadow-paper: drop-shadow(0 0 0.6px rgb(0 0 0 / 0.6)) drop-shadow(2px 4px 2px rgb(0 0 0 / 0.3)) drop-shadow(6px 14px 18px rgb(0 0 0 / 0.45));
 
     color-scheme: dark;
   }
@@ -108,6 +162,7 @@
 
   body {
     @apply bg-background font-sans text-[14px] leading-[1.4] text-ink;
+    background-image: var(--grain), var(--fibre);
   }
 
   * {
@@ -121,12 +176,24 @@
   }
 
   ::selection {
-    background: rgb(var(--accent-soft));
-    color: rgb(var(--ink));
+    background: rgb(var(--accent));
+    color: rgb(var(--accent-ink));
+  }
+
+  /* On a pear fill the pear selection would vanish: select in ink there. */
+  .bg-accent ::selection,
+  .bg-accent::selection {
+    background: rgb(var(--accent-ink));
+    color: rgb(var(--accent));
+  }
+
+  input,
+  textarea {
+    caret-color: rgb(var(--focus));
   }
 
   :focus-visible {
-    outline: 2px solid rgb(var(--accent));
+    outline: 2px solid rgb(var(--focus));
     outline-offset: 2px;
   }
 
@@ -150,9 +217,11 @@
 }
 
 @layer utilities {
-  /* Monospaced tabular figures for amounts, counts and dates in tables. */
+  /* Amounts, counts and dates in tables. Hum keeps Chillax, which has no tabular figures (checked:
+     its digits differ in width and it has no tnum feature), so columns align right, not by digit.
+     tabular-nums stays for the fallback faces that have them. Mono is for code only. */
   .num {
-    font-family: theme(fontFamily.mono);
+    font-family: theme(fontFamily.sans);
     font-variant-numeric: tabular-nums;
   }
 
@@ -172,7 +241,7 @@
     opacity: 1;
   }
 
-  /* Big headline figures: Geist sans with tabular digits (StatBand headline). */
+  /* Big headline figures in Chillax (StatBand headline, the totals sheet); proportional digits, see .num. */
   .figure {
     font-family: theme(fontFamily.sans);
     font-variant-numeric: tabular-nums;
@@ -192,6 +261,66 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* Paper grain and fibre over the element's own background colour. */
+  .grain {
+    background-image: var(--grain), var(--fibre);
+  }
+
+  /* The page colour is the paper wherever it is laid down (app shell, header, sign-in, status
+     pages), so the grain shows behind every page, not only on the body under them. */
+  .bg-background {
+    background-image: var(--grain), var(--fibre);
+  }
+
+  /*
+   * Card stock: a solid edge under the control that rises on hover and presses flat on click.
+   * Set --stock-edge to a channel triple (e.g. [--stock-edge:var(--accent-line)]); --stock-ring adds
+   * an inset hairline for cream stock. `translate` and box-shadow only, never scale.
+   */
+  .stock {
+    --edge: 4px;
+    box-shadow:
+      var(--stock-ring, 0 0 0 0 transparent),
+      0 var(--edge) 0 0 rgb(var(--stock-edge, var(--paper-edge)));
+  }
+
+  /* Lift on hover only where there is a pointer that hovers, so a tapped button doesn't stay raised. */
+  @media (hover: hover) {
+    .stock:hover:not(:disabled):not([aria-disabled="true"]) {
+      --edge: 6px;
+      translate: 0 -2px;
+    }
+  }
+
+  .stock:active:not(:disabled):not([aria-disabled="true"]) {
+    --edge: 1px;
+    translate: 0 3px;
+  }
+
+  /*
+   * A cut sheet with a torn bottom edge: .torn-sheet casts the paper shadow and shows the pale
+   * fibre fringe; its child .torn-sheet-body carries the fill (add .grain and a bg-*).
+   */
+  .torn-sheet {
+    position: relative;
+    filter: var(--shadow-paper);
+  }
+
+  .torn-sheet::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: theme(borderRadius.card) theme(borderRadius.card) 0 0;
+    background: rgb(var(--fringe));
+    clip-path: var(--tear-fringe);
+  }
+
+  .torn-sheet-body {
+    position: relative;
+    border-radius: theme(borderRadius.card) theme(borderRadius.card) 0 0;
+    clip-path: var(--tear);
   }
 
   /* Hatched bar fill (month-to-date). */
@@ -241,6 +370,11 @@ body:has([aria-modal="true"]) #main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .stock:hover,
+  .stock:active {
+    translate: none !important;
+  }
+
   *,
   *::before,
   *::after {

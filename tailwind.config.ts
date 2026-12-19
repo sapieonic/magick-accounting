@@ -13,7 +13,7 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Ledger tokens (see globals.css and docs/design/ledger.md).
+        // Hum tokens under the Ledger names (see globals.css and docs/design/ledger.md).
         background: v("bg"),
         surface: v("surface"),
         sunk: v("sunk"),
@@ -64,15 +64,30 @@ const config: Config = {
           DEFAULT: "var(--tint)",
           2: "var(--tint-2)",
         },
+        // Hum: pear (accent) is a fill only; blue carries links and the focus ring.
+        link: v("link"),
+        focus: v("focus"),
+        fringe: v("fringe"),
+        "paper-edge": v("paper-edge"),
+        // Category hues: card-stock fills, their darker edge and the text that reads on them.
+        cat: {
+          blue: { DEFAULT: v("cat-blue"), edge: v("cat-blue-edge"), ink: v("cat-blue-ink") },
+          coral: { DEFAULT: v("cat-coral"), edge: v("cat-coral-edge"), ink: v("cat-coral-ink") },
+          mint: { DEFAULT: v("cat-mint"), edge: v("cat-mint-edge"), ink: v("cat-mint-ink") },
+          pear: { DEFAULT: v("cat-pear"), edge: v("cat-pear-edge"), ink: v("cat-pear-ink") },
+          sand: { DEFAULT: v("cat-sand"), edge: v("cat-sand-edge"), ink: v("cat-sand-ink") },
+        },
       },
       fontFamily: {
-        sans: ["Geist", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        mono: ["Geist Mono", "ui-monospace", "Menlo", "Consolas", "monospace"],
+        sans: ["Chillax", "ui-rounded", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        mono: ["ui-monospace", "Menlo", "Consolas", "monospace"],
       },
       borderRadius: {
-        // Ledger: 8px controls, 12px panels (inner = outer - padding).
-        control: "8px",
-        panel: "12px",
+        // Hum: round everywhere. 12px controls, 16px card stock (buttons), 20px panels, 24px cards and sheets.
+        control: "12px",
+        stock: "16px",
+        panel: "20px",
+        card: "24px",
       },
       // One curve and one short duration for every transition-* utility, so
       // call sites never repeat them (`ease-out` and `duration-140` are aliases).
@@ -87,10 +102,10 @@ const config: Config = {
       boxShadow: {
         // Rules, not shadows: only floating layers (menus, dialogs) and the
         // mobile Add button get one.
-        elevated: "0 1px 2px rgb(23 23 22 / 0.04), 0 12px 32px -12px rgb(23 23 22 / 0.18)",
-        fab: "0 6px 16px -6px rgb(23 23 22 / 0.35)",
-        // The active rail row in light: a white step lifted by a hairline shadow.
-        lift: "0 1px 2px rgb(23 23 22 / 0.06), 0 0 0 1px rgb(23 23 22 / 0.06)",
+        elevated: "0 1px 2px rgb(18 22 28 / 0.05), 0 12px 32px -12px rgb(18 22 28 / 0.22)",
+        fab: "0 6px 16px -6px rgb(18 22 28 / 0.35)",
+        // The active rail row in light: a card step lifted by a hairline shadow.
+        lift: "0 1px 2px rgb(18 22 28 / 0.06), 0 0 0 1px rgb(18 22 28 / 0.06)",
       },
     },
   },

@@ -176,7 +176,7 @@ export default function AddExistingExpensesModal({ tripId, isOpen, onClose, onAd
                       className={cn(
                         "flex min-h-[58px] cursor-pointer items-center gap-3 px-4 py-2",
                         rowClass,
-                        "has-[:focus-visible]:shadow-[inset_0_0_0_2px_rgb(var(--accent))]",
+                        "has-[:focus-visible]:shadow-[inset_0_0_0_2px_rgb(var(--focus))]",
                         isSelected && rowSelectedClass
                       )}
                     >

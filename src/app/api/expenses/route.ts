@@ -12,7 +12,7 @@ import {
 } from "@/lib/expense-query";
 import { buildPaymentFields, normalizeGstAmount, normalizePaymentSplit } from "@/lib/expense";
 import { assertPayersExist } from "@/lib/expense-server";
-import { creationApprovalFields } from "@/lib/approval";
+import { creationApprovalFields, parseApprovalFilter } from "@/lib/approval";
 import { normalizeTravelType } from "@/lib/trip";
 import { resolveTripAssignment } from "@/lib/trip-server";
 import {
@@ -36,6 +36,9 @@ import mongoose from "mongoose";
 import "@/models/Category";
 import "@/models/Department";
 
+/** Status filters whose lists hold no approved spend. */
+const NO_APPROVED_SPEND = new Set<string>(["pending", "rejected"]);
+
 export async function GET(req: NextRequest) {
   const authResult = await verifyAuth(req);
   if (authResult instanceof NextResponse) return authResult;
@@ -48,7 +51,11 @@ export async function GET(req: NextRequest) {
   const includeSummary = searchParams.get("includeSummary") === "true";
   const filter = buildExpenseFilter(searchParams, authResult);
   const summaryPromise = includeSummary
-    ? getExpenseSummary(filter, authResult, parsePaidByParam(searchParams, authResult))
+    ? getExpenseSummary(filter, authResult, parsePaidByParam(searchParams, authResult), {
+        // The split counts approved spend, so a list of only pending or rejected expenses
+        // (the approvals queue, a status filter) has none to show: skip the query.
+        byCategory: !NO_APPROVED_SPEND.has(parseApprovalFilter(searchParams.get("approval")) ?? "approved"),
+      })
     : Promise.resolve(null);
 
   if (searchParams.get("groupTrips") === "true") {

@@ -50,6 +50,18 @@ function renderRow(props: Partial<React.ComponentProps<typeof ExpenseRow>> = {})
   return { onSelect, ...utils };
 }
 
+/** The register's Status column (from a 900px list). */
+function statusCell(container: HTMLElement): HTMLElement {
+  return container.querySelector<HTMLElement>("[data-row-status]")!;
+}
+
+/** The status badge in the title's sub-line (below 900px), outside the Status column. */
+function subLineBadge(container: HTMLElement, label: string): HTMLElement | undefined {
+  return within(container)
+    .getAllByText(label)
+    .find((el) => !el.closest("[data-row-status]"));
+}
+
 describe("ExpenseRow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -369,10 +381,57 @@ describe("ExpenseRow", () => {
     expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
   });
 
+  describe("register columns (from a 900px list)", () => {
+    it("adds Submitted by, a category tile, Paid and Status to ledger rows", () => {
+      const { container } = renderRow({
+        expense: makeExpense({
+          paymentSource: "multiple",
+          payments: [
+            { paidBy: { _id: "u1", name: "Asha Rao" }, amount: 60, source: "pocket" },
+            { paidBy: { _id: "u2", name: "Ravi Iyer" }, amount: 40, source: "company" },
+          ],
+        }),
+      });
+      // Submitted by: the initials (decorative) and the name.
+      expect(screen.getByText("AR")).toHaveAttribute("aria-hidden", "true");
+      expect(screen.getByText("Asha Rao")).toBeInTheDocument();
+      // The category as a card-stock tile in its hue, the department under it.
+      const tile = screen.getByText("Meals & Entertainment").parentElement!;
+      expect(tile.className).toMatch(/bg-cat-(blue|coral|mint|pear|sand)/);
+      expect(screen.getByText("Sales")).toBeInTheDocument();
+      // Paid: words beside a decorative mark (the sub-line's mark stays the named one).
+      expect(screen.getByText("2 payers")).toBeInTheDocument();
+      expect(screen.getAllByRole("img", { name: "Company and pocket" })).toHaveLength(1);
+      expect(screen.getByText("Paid by Asha Rao & Ravi Iyer")).toBeInTheDocument();
+      expect(within(statusCell(container)).getByText("Approved")).toBeInTheDocument();
+    });
+
+    it("names a one-payer bill's source in a word", () => {
+      const { rerender } = renderRow({ expense: makeExpense({ paymentSource: "pocket" }) });
+      expect(screen.getByText("Pocket")).toBeInTheDocument();
+      rerender(<ExpenseRow expense={makeExpense()} selected={false} onSelect={vi.fn()} editHref="/edit" />);
+      expect(screen.getByText("Company")).toBeInTheDocument();
+    });
+
+    it("leaves trip and review rows as they were", () => {
+      const { container, rerender } = renderRow({ variant: "trip" });
+      expect(statusCell(container)).toBeNull();
+      expect(screen.queryByText("AR")).not.toBeInTheDocument();
+      rerender(
+        <ExpenseRow variant="review" expense={makeExpense({ approvalStatus: "pending" })} selected={false} onSelect={vi.fn()} editHref="/edit" />
+      );
+      expect(statusCell(container)).toBeNull();
+      expect(screen.queryByText("AR")).not.toBeInTheDocument();
+      expect(screen.queryByText("Company")).not.toBeInTheDocument();
+    });
+  });
+
   describe("approval", () => {
     it("badges a pending row and keeps its amount out of the totals for screen readers too", () => {
-      renderRow({ expense: makeExpense({ approvalStatus: "pending" }) });
-      expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+      const { container } = renderRow({ expense: makeExpense({ approvalStatus: "pending" }) });
+      // In the sub-line below 900px, and in the register's Status column from 900px.
+      expect(subLineBadge(container, "Awaiting approval")).toBeInTheDocument();
+      expect(within(statusCell(container)).getByText("Awaiting approval")).toBeInTheDocument();
       const amount = screen.getByText(byAmount("$100.00"));
       expect(amount).toHaveClass("text-ink-3");
       expect(amount).not.toHaveClass("line-through");
@@ -380,16 +439,23 @@ describe("ExpenseRow", () => {
     });
 
     it("strikes through a rejected amount and says why", () => {
-      renderRow({ expense: makeExpense({ approvalStatus: "rejected" }) });
-      expect(screen.getByText("Rejected")).toBeInTheDocument();
+      const { container } = renderRow({ expense: makeExpense({ approvalStatus: "rejected" }) });
+      expect(subLineBadge(container, "Rejected")).toBeInTheDocument();
+      expect(within(statusCell(container)).getByText("Rejected")).toBeInTheDocument();
       const amount = screen.getByText(byAmount("$100.00"));
       expect(amount).toHaveClass("text-ink-3", "line-through");
       expect(amount).toHaveTextContent("(rejected, not in totals)");
     });
 
-    it("leaves approved and legacy rows unbadged", () => {
-      renderRow({ expense: makeExpense({ approvalStatus: "approved" }) });
-      expect(screen.queryByText("Approved")).not.toBeInTheDocument();
+    it("leaves approved and legacy rows unbadged in the sub-line; the register's Status column says Approved", () => {
+      const { container, rerender } = renderRow({ expense: makeExpense({ approvalStatus: "approved" }) });
+      // The only "Approved" is the Status column's, shown from a 900px list.
+      expect(screen.getAllByText("Approved")).toHaveLength(1);
+      expect(within(statusCell(container)).getByText("Approved")).toBeInTheDocument();
+      // Legacy (no status) counts as approved.
+      rerender(<ExpenseRow expense={makeExpense({ approvalStatus: undefined })} selected={false} onSelect={vi.fn()} editHref="/edit" />);
+      expect(screen.getAllByText("Approved")).toHaveLength(1);
+      expect(within(statusCell(container)).getByText("Approved")).toBeInTheDocument();
       expect(screen.getByText(byAmount("$100.00"))).toHaveClass("text-ink");
     });
 

@@ -187,7 +187,7 @@ export default function ExpenseForm({
             type="button"
             onClick={onCancel}
             aria-label={backLabel}
-            className="-my-3 -ml-1 inline-flex cursor-pointer items-center gap-0.5 px-1 py-3 text-[13px] font-normal text-ink-3 transition-colors duration-140 hover:text-accent"
+            className="-my-3 -ml-1 inline-flex cursor-pointer items-center gap-0.5 px-1 py-3 text-[13px] font-normal text-ink-3 transition-colors duration-140 hover:text-link"
           >
             <ChevronLeft aria-hidden="true" size={14} strokeWidth={ICON_STROKE} />
             {backText}

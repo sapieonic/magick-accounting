@@ -18,13 +18,14 @@ const toneClass: Record<Tone, string> = {
 
 const dotClass: Record<DotTone, string> = {
   neutral: "bg-ink-3",
-  accent: "bg-accent",
+  // Company money: ink, so it never reads as the ochre pocket beside it (pear is a fill, not a cue).
+  accent: "bg-ink-2",
   amber: "bg-pocket",
   success: "bg-success",
   danger: "bg-danger",
 };
 
-/** 7px status dot in a tone's colour (company = accent, pocket = amber). */
+/** 7px status dot in a tone's colour (company = `accent`, drawn in ink; pocket = amber). */
 export function Dot({ tone = "neutral", className }: { tone?: DotTone; className?: string }) {
   return <span aria-hidden="true" className={cn("inline-block h-[7px] w-[7px] shrink-0 rounded-full", dotClass[tone], className)} />;
 }
@@ -75,7 +76,7 @@ export function Chip({ pressed = false, icon: Icon, className, children, type = 
         transition,
         focusRing,
         pressed
-          ? "border-accent bg-accent-soft font-medium text-accent"
+          ? "border-ink bg-ink font-medium text-background"
           : "border-control-line bg-surface text-ink hover:border-ink-3 hover:bg-hover",
         className
       )}
@@ -106,7 +107,7 @@ export function RemovableChip({ onRemove, removeLabel, children }: RemovableChip
       aria-label={removeLabel}
       title={removeLabel}
       className={cn(
-        "inline-flex h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-control border border-accent-line bg-accent-soft pl-3 pr-2 text-[13px] font-medium text-accent hover:bg-tint-2",
+        "inline-flex h-10 max-w-full cursor-pointer items-center gap-1.5 rounded-control border border-accent-line bg-accent-soft pl-3 pr-2 text-[13px] font-medium text-ink hover:bg-tint-2",
         transition,
         focusRing
       )}

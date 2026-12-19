@@ -169,8 +169,8 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-dvh bg-background">
-      {/* Brand panel (desktop only): graphite in both themes, with one rendered
-          moment, a bill and the expense it becomes. */}
+      {/* Brand panel (desktop only): the dark blue-black paper in both themes, with
+          one rendered moment, a bill and the expense it becomes. */}
       <aside className="dark hidden w-[min(48%,640px)] shrink-0 flex-col justify-between gap-10 overflow-hidden bg-background p-[clamp(32px,4vw,56px)] text-ink lg:flex">
         <BrandLogo size="lg" />
 

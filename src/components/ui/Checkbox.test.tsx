@@ -15,7 +15,7 @@ describe("Checkbox", () => {
 
   it("fills with the accent and shows a tick when checked", () => {
     const { container } = render(<Checkbox checked />);
-    expect(box(container)).toHaveClass("border-accent", "bg-accent", "text-accent-ink");
+    expect(box(container)).toHaveClass("border-accent-line", "bg-accent", "text-accent-ink");
     expect(box(container).querySelector(".lucide-check")).not.toBeNull();
   });
 

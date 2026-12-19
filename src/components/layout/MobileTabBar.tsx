@@ -23,7 +23,7 @@ const TABS = ["/dashboard", "/dashboard/expenses", "/dashboard/trips"].map(
   (href) => NAV_ITEMS.find((item) => item.href === href)!
 );
 
-const tabActive = "font-medium text-accent before:bg-accent";
+const tabActive = "font-semibold text-ink before:bg-ink";
 const tabIdle = "text-ink-3 hover:text-ink";
 
 function Tab({ item, active }: { item: NavItem; active: boolean }) {
@@ -81,7 +81,7 @@ export default function MobileTabBar({ onMore, moreOpen }: MobileTabBarProps) {
             <span
               aria-hidden="true"
               data-testid="more-count-dot"
-              className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-accent ring-2 ring-surface"
+              className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-link ring-2 ring-surface"
             />
           )}
         </span>

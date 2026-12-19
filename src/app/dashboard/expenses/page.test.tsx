@@ -136,6 +136,18 @@ function statValue(totals: HTMLElement, label: string): string | null {
   return stat.querySelector(".num, .figure")?.textContent ?? null;
 }
 
+/** The sheet's "Paid from pocket" figure and its company note (the split the band used to draw). */
+function expectSplit(totals: HTMLElement, { company, pocket }: { company: string; pocket: string }) {
+  expect(statValue(totals, "Paid from pocket")).toBe(pocket);
+  expect(within(totals).getByText(`Company paid ${company}`)).toBeInTheDocument();
+}
+
+/** The Status filter's pill (a radio) for `label` (its count, if any, follows the label). */
+function statusPill(label: string): HTMLElement {
+  const group = screen.getByRole("radiogroup", { name: "Status" });
+  return within(group).getByRole("radio", { name: new RegExp(`^${label}(, \\d+)?$`) });
+}
+
 /** Lets the undo window of a delete run out and the DELETE request settle. */
 async function lapseUndoWindow() {
   await act(async () => {
@@ -196,12 +208,12 @@ describe("ExpensesPage", () => {
     render(<ExpensesPage />);
 
     const totals = await screen.findByRole("region", { name: "Totals" });
-    expect(within(totals).getByText("All time total")).toBeInTheDocument();
+    expect(within(totals).getByText("Approved spend · All time")).toBeInTheDocument();
     expect(within(totals).getByText("1 approved expense")).toBeInTheDocument();
     // The split comes with the list's summary, so it follows the same filters.
-    expect(await within(totals).findByRole("img", { name: "Company paid 100.0%, pocket 0.0%" })).toBeInTheDocument();
-    // The total, and all of it company-paid.
-    expect(within(totals).getAllByText(byAmount("₹5,678.76"))).toHaveLength(2);
+    await waitFor(() => expectSplit(totals, { company: "₹5,678.76", pocket: "₹0.00" }));
+    // The total, and all of it company-paid (the company figure is now the note under "Paid from pocket").
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
     expect(expenseRequests()[0]).toContain("includeSummary=true");
     expect(vi.mocked(api.get).mock.calls.some(([url]) => url.startsWith("/api/dashboard"))).toBe(false);
     // The old analytics rail is gone.
@@ -214,7 +226,7 @@ describe("ExpensesPage", () => {
     render(<ExpensesPage />);
 
     const totals = await screen.findByRole("region", { name: "Totals" });
-    expect(within(totals).getByText("January 2024 total")).toBeInTheDocument();
+    expect(within(totals).getByText("Approved spend · January 2024")).toBeInTheDocument();
     const dates = screen.getByRole("combobox", { name: "Dates" }) as HTMLSelectElement;
     expect(dates).toHaveValue("2024-01");
     expect(dates.selectedOptions[0]).toHaveTextContent("January 2024");
@@ -228,7 +240,7 @@ describe("ExpensesPage", () => {
     render(<ExpensesPage />);
 
     const totals = await screen.findByRole("region", { name: "Totals" });
-    expect(within(totals).getByText("All time total")).toBeInTheDocument();
+    expect(within(totals).getByText("Approved spend · All time")).toBeInTheDocument();
     expect(expenseRequests()[0]).not.toContain("from=");
   });
 
@@ -272,15 +284,15 @@ describe("ExpensesPage", () => {
     render(<ExpensesPage />);
 
     const totals = await screen.findByRole("region", { name: "Totals" });
-    expect(within(totals).getByRole("img", { name: "Company paid 100.0%, pocket 0.0%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹5,678.76", pocket: "₹0.00" });
 
     vi.useFakeTimers();
     fireEvent.click(screen.getByRole("button", { name: "Delete AWS India Cloud Services" }));
-    expect(within(totals).getByRole("img", { name: "Company paid 0.0%, pocket 0.0%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹0.00", pocket: "₹0.00" });
 
     const undo = toastMock.mock.calls.at(-1)?.[2]?.action;
     act(() => undo.onClick());
-    expect(within(totals).getByRole("img", { name: "Company paid 100.0%, pocket 0.0%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹5,678.76", pocket: "₹0.00" });
 
     await act(async () => {
       vi.advanceTimersByTime(5000);
@@ -303,9 +315,9 @@ describe("ExpensesPage", () => {
     expect(api.delete).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("AWS India Cloud Services")).not.toBeInTheDocument();
     // The summary and split stay without it (no refetch puts it back).
-    expect(statValue(totals, "All time total")).toBe("₹0.00");
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹0.00");
     expect(within(totals).getByText("0 approved expenses")).toBeInTheDocument();
-    expect(within(totals).getByRole("img", { name: "Company paid 0.0%, pocket 0.0%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹0.00", pocket: "₹0.00" });
     // Undo after the commit does nothing.
     const undo = toastMock.mock.calls.find(([message]) => message === 'Deleted "AWS India Cloud Services"')?.[2]?.action;
     act(() => undo.onClick());
@@ -327,7 +339,7 @@ describe("ExpensesPage", () => {
     expect(toastMock).toHaveBeenCalledWith("Failed to delete expense", "error");
     expect(screen.getByText("AWS India Cloud Services")).toBeInTheDocument();
     expect(within(totals).getByText("1 approved expense")).toBeInTheDocument();
-    expect(within(totals).getByRole("img", { name: "Company paid 100.0%, pocket 0.0%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹5,678.76", pocket: "₹0.00" });
     expect(screen.getByText("Showing 1 of 1 item · each trip counts as one")).toBeInTheDocument();
   });
 
@@ -344,7 +356,7 @@ describe("ExpensesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete Envelope" }));
 
     expect(within(totals).getByText("0 approved expenses")).toBeInTheDocument();
-    expect(statValue(totals, "All time total")).toBe("₹0.00");
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹0.00");
     expect(within(totals).queryByText(/-₹/)).not.toBeInTheDocument();
   });
 
@@ -466,7 +478,7 @@ describe("ExpensesPage", () => {
 
     const totals = await screen.findByRole("region", { name: "Totals" });
     expect(await within(totals).findByText("2 approved expenses · your share")).toBeInTheDocument();
-    expect(statValue(totals, "All time total")).toBe("₹1,200.00");
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹1,200.00");
     expect(statValue(totals, "Awaiting approval")).toBe("₹150.00");
 
     // Ravi's bill is listed for Manas to see, but only Ravi (or an admin) changes it.
@@ -479,13 +491,13 @@ describe("ExpensesPage", () => {
     // Deleting his own pending shared bill takes only his 150 out of Awaiting
     // approval (not the whole 500), and leaves the approved total alone.
     fireEvent.click(screen.getByRole("button", { name: "Delete Team lunch" }));
-    expect(statValue(totals, "All time total")).toBe("₹1,200.00");
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹1,200.00");
     expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
-    expect(within(totals).getByRole("img", { name: "Company paid 16.7%, pocket 83.3%" })).toBeInTheDocument();
+    expectSplit(totals, { company: "₹200.00", pocket: "₹1,000.00" });
 
     act(() => toastMock.mock.calls.at(-1)?.[2]?.action.onClick());
     expect(statValue(totals, "Awaiting approval")).toBe("₹150.00");
-    expect(statValue(totals, "All time total")).toBe("₹1,200.00");
+    expect(statValue(totals, "Approved spend · All time")).toBe("₹1,200.00");
   });
 
   it("names the department and category filter lists", async () => {
@@ -497,6 +509,68 @@ describe("ExpensesPage", () => {
 
     fireEvent.click(screen.getByRole("combobox", { name: "Category" }));
     expect(screen.getByRole("listbox", { name: "Filter by category" })).toBeInTheDocument();
+  });
+
+  it("shows where the approved spend went, and filters by a category from its tile", async () => {
+    listedSummary = {
+      ...DEFAULT_SUMMARY,
+      byCategory: [
+        { categoryId: "category-1", name: "Software & Subscriptions", amount: 4000, count: 1 },
+        { categoryId: null, name: "Uncategorised", amount: 1000, count: 1 },
+        { categoryId: "category-gone", name: "Deleted category", amount: 678.76, count: 1 },
+      ],
+    };
+    render(<ExpensesPage />);
+
+    const shares = await screen.findByRole("group", { name: "Approved spend by category" });
+    const software = within(shares).getByRole("button", { name: "Software & Subscriptions, 70% of approved spend" });
+    expect(software).toHaveAttribute("aria-pressed", "false");
+    // Uncategorised and deleted categories can't be filtered by: labels, not buttons.
+    expect(within(shares).getAllByRole("button")).toHaveLength(1);
+    expect(within(shares).getByText("Uncategorised").parentElement).toHaveTextContent("Uncategorised18%");
+    expect(within(shares).getByText("Deleted category").parentElement).toHaveTextContent("Deleted category12%");
+
+    fireEvent.click(software);
+    await waitFor(() => expect(expenseRequests().at(-1)).toContain("category=category-1"));
+    expect(window.location.search).toContain("category=category-1");
+    expect(screen.getByRole("button", { name: /^Software & Subscriptions\s*\(remove\)$/ })).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("group", { name: "Approved spend by category" })).getByRole("button", {
+        name: "Software & Subscriptions, 70% of approved spend",
+      })
+    ).toHaveAttribute("aria-pressed", "true");
+
+    // Clicking it again takes the filter off.
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Approved spend by category" })).getByRole("button", {
+        name: "Software & Subscriptions, 70% of approved spend",
+      })
+    );
+    await waitFor(() => expect(expenseRequests().at(-1)).not.toContain("category="));
+  });
+
+  it("hides the category row when the summary has no split", async () => {
+    render(<ExpensesPage />);
+    await screen.findByRole("region", { name: "Totals" });
+    expect(screen.queryByRole("group", { name: "Approved spend by category" })).not.toBeInTheDocument();
+  });
+
+  it("takes a deleted expense out of its category's share", async () => {
+    listedSummary = {
+      ...DEFAULT_SUMMARY,
+      byCategory: [{ categoryId: "category-1", name: "Software & Subscriptions", amount: 5678.76, count: 1 }],
+    };
+    render(<ExpensesPage />);
+    await screen.findByRole("group", { name: "Approved spend by category" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete AWS India Cloud Services" }));
+    // Nothing approved left: no shares to show.
+    expect(screen.queryByRole("group", { name: "Approved spend by category" })).not.toBeInTheDocument();
+
+    act(() => toastMock.mock.calls.at(-1)?.[2]?.action.onClick());
+    expect(
+      screen.getByRole("button", { name: "Software & Subscriptions, 100% of approved spend" })
+    ).toBeInTheDocument();
   });
 
   it("continues the flat list from the server cursor after a committed delete", async () => {
@@ -555,6 +629,58 @@ describe("ExpensesPage", () => {
     expect(within(totals).getByText("Not available")).toBeInTheDocument();
     expect(within(totals).queryByRole("img", { name: /company paid/i })).not.toBeInTheDocument();
     expect(totals.querySelector(".animate-pulse")).toBeNull();
+  });
+
+  it("shows no Status counts when the list fails to load, rather than a false 0", async () => {
+    const defaultGet = vi.mocked(api.get).getMockImplementation()!;
+    vi.mocked(api.get).mockImplementation((url: string) =>
+      url.startsWith("/api/expenses") ? Promise.reject(new Error("offline")) : defaultGet(url)
+    );
+    render(<ExpensesPage />);
+
+    const status = await screen.findByRole("radiogroup", { name: "Status" });
+    expect(toastMock).toHaveBeenCalledWith("Failed to load expenses", "error");
+    expect(within(status).getAllByRole("radio").map((r) => r.getAttribute("aria-label") ?? r.textContent)).toEqual([
+      "All",
+      "Approved",
+      "Awaiting approval",
+      "Rejected",
+    ]);
+  });
+
+  it("draws the Group trips switch's on state in ink with a paper thumb, off on the control line", async () => {
+    render(<ExpensesPage />);
+
+    const toggle = await screen.findByRole("switch", { name: /group trips/i });
+    const track = () => toggle.querySelector("span[aria-hidden]")!;
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(track()).toHaveClass("bg-ink");
+    expect(track()).not.toHaveClass("bg-accent");
+    expect(track().firstElementChild).toHaveClass("bg-background");
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(track()).toHaveClass("bg-control-line");
+    await waitFor(() => expect(expenseRequests().at(-1)).not.toContain("groupTrips=true"));
+  });
+
+  it("keeps a visible label on every filter once a value is picked", async () => {
+    render(<ExpensesPage />);
+
+    const filters = await screen.findByRole("form", { name: "Filters" });
+    const payer = within(filters).getByRole("combobox", { name: "Paid by" });
+    await waitFor(() => expect(within(payer).getByRole("option", { name: "Manas Nilorout" })).toBeInTheDocument());
+    fireEvent.change(payer, { target: { value: "user-1" } });
+    fireEvent.change(within(filters).getByRole("combobox", { name: "Submitted by" }), { target: { value: "user-1" } });
+    await waitFor(() => expect(expenseRequests().at(-1)).toMatch(/createdBy=user-1.*paidBy=user-1/));
+    await screen.findByText("AWS India Cloud Services");
+
+    // Both now read "Manas Nilorout"; their labels say which is which.
+    const labels = Array.from(filters.querySelectorAll("label")).map((l) => l.textContent);
+    expect(labels).toEqual(["Search", "Dates", "Department", "Category", "Submitted by", "Paid by"]);
+    expect(within(filters).getByRole("combobox", { name: "Paid by" })).toHaveValue("user-1");
+    expect(within(filters).getByRole("combobox", { name: "Submitted by" })).toHaveValue("user-1");
+    expect(within(filters).getByRole("searchbox", { name: "Search" })).toBeInTheDocument();
   });
 
   it("shows the pocket and company shares of a split expense in its own currency", async () => {
@@ -768,7 +894,7 @@ describe("ExpensesPage", () => {
       render(<ExpensesPage />);
 
       const totals = await screen.findByRole("region", { name: "Totals" });
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(within(totals).getByText("1 approved expense")).toBeInTheDocument();
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
       expect(within(totals).getByText("1 expense · not in total")).toBeInTheDocument();
@@ -799,7 +925,7 @@ describe("ExpensesPage", () => {
       fireEvent.click(within(totals).getByRole("button", { name: "Show them: expenses awaiting approval" }));
       await waitFor(() => expect(expenseRequests().at(-1)).toContain("approval=pending"));
       expect(window.location.search).toContain("approval=pending");
-      expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("pending");
+      expect(statusPill("Awaiting approval")).toHaveAttribute("aria-checked", "true");
 
       fireEvent.click(within(totals).getByRole("button", { name: "1 rejected — see why" }));
       await waitFor(() => expect(expenseRequests().at(-1)).toContain("approval=rejected"));
@@ -813,8 +939,8 @@ describe("ExpensesPage", () => {
       window.history.replaceState(null, "", "/dashboard/expenses?approval=rejected");
       render(<ExpensesPage />);
 
-      const status = await screen.findByRole("combobox", { name: "Status" });
-      expect(status).toHaveValue("rejected");
+      await screen.findByRole("radiogroup", { name: "Status" });
+      expect(statusPill("Rejected")).toHaveAttribute("aria-checked", "true");
       expect(expenseRequests()[0]).toContain("approval=rejected");
       const totals = screen.getByRole("region", { name: "Totals" });
       expect(within(totals).getByText("1 approved expense · rejected expenses aren't in totals")).toBeInTheDocument();
@@ -826,7 +952,7 @@ describe("ExpensesPage", () => {
       // Removing the chip shows every status again.
       fireEvent.click(screen.getByRole("button", { name: /^Status: Rejected\s*\(remove\)$/ }));
       await waitFor(() => expect(expenseRequests().at(-1)).not.toContain("approval="));
-      expect(status).toHaveValue("");
+      expect(statusPill("All")).toHaveAttribute("aria-checked", "true");
       expect(window.location.search).not.toContain("approval");
     });
 
@@ -834,23 +960,35 @@ describe("ExpensesPage", () => {
       window.history.replaceState(null, "", "/dashboard/expenses?approval=maybe");
       render(<ExpensesPage />);
 
-      expect(await screen.findByRole("combobox", { name: "Status" })).toHaveValue("");
+      await screen.findByRole("radiogroup", { name: "Status" });
+      expect(statusPill("All")).toHaveAttribute("aria-checked", "true");
       expect(expenseRequests()[0]).not.toContain("approval=");
     });
 
-    it("filters by status from the select and remembers it in the URL", async () => {
+    it("filters by status from the pills and remembers it in the URL", async () => {
       render(<ExpensesPage />);
 
-      const status = await screen.findByRole("combobox", { name: "Status" });
-      expect(within(status).getAllByRole("option").map((o) => o.textContent)).toEqual([
-        "All statuses",
-        "Approved",
+      const status = await screen.findByRole("radiogroup", { name: "Status" });
+      // With every status listed, each pill counts its expenses (the summary has all three).
+      expect(within(status).getAllByRole("radio").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+        "All, 3",
+        "Approved, 1",
+        "Awaiting approval, 1",
+        "Rejected, 1",
+      ]);
+      expect(statusPill("All")).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(statusPill("Approved"));
+      await waitFor(() => expect(expenseRequests().at(-1)).toContain("approval=approved"));
+      expect(window.location.search).toContain("approval=approved");
+      expect(statusPill("Approved")).toHaveAttribute("aria-checked", "true");
+      expect(statusPill("All")).toHaveAttribute("aria-checked", "false");
+      // Filtered to one status, the summary only knows that one's count.
+      expect(within(status).getAllByRole("radio").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+        "All",
+        "Approved, 1",
         "Awaiting approval",
         "Rejected",
       ]);
-      fireEvent.change(status, { target: { value: "approved" } });
-      await waitFor(() => expect(expenseRequests().at(-1)).toContain("approval=approved"));
-      expect(window.location.search).toContain("approval=approved");
     });
 
     it("moves a deleted pending expense out of the awaiting-approval stat, not the total", async () => {
@@ -859,16 +997,16 @@ describe("ExpensesPage", () => {
       const totals = await screen.findByRole("region", { name: "Totals" });
       fireEvent.click(screen.getByRole("button", { name: "Delete Taxi to client" }));
 
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(within(totals).getByText("1 approved expense")).toBeInTheDocument();
-      expect(within(totals).getByRole("img", { name: "Company paid 100.0%, pocket 0.0%" })).toBeInTheDocument();
+      expectSplit(totals, { company: "₹5,678.76", pocket: "₹0.00" });
       // The last pending one gone: the stat goes with it.
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
 
       act(() => toastMock.mock.calls.at(-1)?.[2]?.action.onClick());
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
       expect(within(totals).getByText("1 expense · not in total")).toBeInTheDocument();
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
     });
 
     it("counts a deleted rejected expense out of the rejected link only", async () => {
@@ -880,7 +1018,7 @@ describe("ExpensesPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Delete Team lunch" }));
 
       expect(within(totals).queryByRole("button", { name: /rejected — see why/ })).not.toBeInTheDocument();
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
 
       act(() => toastMock.mock.calls.at(-1)?.[2]?.action.onClick());
@@ -893,7 +1031,7 @@ describe("ExpensesPage", () => {
       const totals = await screen.findByRole("region", { name: "Totals" });
       fireEvent.click(screen.getByRole("button", { name: "Delete AWS India Cloud Services" }));
 
-      expect(statValue(totals, "All time total")).toBe("₹0.00");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹0.00");
       expect(within(totals).getByText("0 approved expenses")).toBeInTheDocument();
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
     });
@@ -934,7 +1072,7 @@ describe("ExpensesPage", () => {
       fireEvent.click(within(detail("pending-1")).getByRole("button", { name: "Approve" }));
 
       // In the band straight away, with Undo; the request waits for the window.
-      expect(statValue(totals, "All time total")).toBe("₹6,128.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹6,128.76");
       expect(within(totals).getByText("2 approved expenses")).toBeInTheDocument();
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
       expect(toastMock).toHaveBeenLastCalledWith('Approved "Taxi to client"', "success", expect.objectContaining({ durationMs: 5000 }));
@@ -942,7 +1080,7 @@ describe("ExpensesPage", () => {
 
       await lapseUndoWindow();
       expect(api.post).toHaveBeenCalledWith("/api/expenses/pending-1/approval", { action: "approve", revision: 0 });
-      expect(statValue(totals, "All time total")).toBe("₹6,128.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹6,128.76");
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
       const ledger = screen.getByRole("region", { name: "Expense ledger" });
       expect(within(ledger).queryByText("Awaiting approval")).not.toBeInTheDocument();
@@ -956,14 +1094,98 @@ describe("ExpensesPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
       vi.useFakeTimers();
       fireEvent.click(within(detail("pending-1")).getByRole("button", { name: "Approve" }));
-      expect(statValue(totals, "All time total")).toBe("₹6,128.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹6,128.76");
 
       act(() => toastMock.mock.calls.at(-1)![2].action.onClick());
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
       expect(within(detail("pending-1")).getByRole("button", { name: "Approve" })).toBeEnabled();
       await lapseUndoWindow();
       expect(api.post).not.toHaveBeenCalled();
+    });
+
+    describe("category tiles", () => {
+      // A big taxi in a category with no approved spend yet (not in the lookups, so a label tile).
+      const bigTaxi = { ...taxi, amount: 9000, amountInBaseCurrency: 9000, category: { _id: "category-2", name: "Travel" } };
+      /** The "Where it went" row's tiles in order, each as name + share. */
+      const tiles = () =>
+        screen.getByRole("group", { name: "Approved spend by category" }).textContent!.replace(/^Where it went/, "");
+
+      beforeEach(() => {
+        listedExpenses = [expense, bigTaxi];
+        listedSummary = {
+          ...DEFAULT_SUMMARY,
+          pendingCount: 1,
+          pendingAmount: 9000,
+          rejectedCount: 0,
+          byCategory: [{ categoryId: "category-1", name: "Software & Subscriptions", amount: 5678.76, count: 1 }],
+        };
+      });
+
+      it("moves the shares on approve, largest first, and back on Undo", async () => {
+        render(<ExpensesPage />);
+        await screen.findByRole("group", { name: "Approved spend by category" });
+        expect(tiles()).toBe("Software & Subscriptions100%");
+
+        fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
+        vi.useFakeTimers();
+        fireEvent.click(within(detail("pending-1")).getByRole("button", { name: "Approve" }));
+        // 9,000 of 14,678.76: the new category is added, and sorts ahead of the smaller one.
+        expect(tiles()).toBe("Travel61%Software & Subscriptions39%");
+
+        act(() => toastMock.mock.calls.at(-1)![2].action.onClick());
+        expect(tiles()).toBe("Software & Subscriptions100%");
+        await lapseUndoWindow();
+        expect(api.post).not.toHaveBeenCalled();
+        expect(tiles()).toBe("Software & Subscriptions100%");
+      });
+
+      it("leaves the shares alone while a reject can be undone, and after it lands", async () => {
+        vi.mocked(api.post).mockResolvedValue({ expense: { ...bigTaxi, approvalStatus: "rejected", rejectionReason: "Duplicate" } });
+        render(<ExpensesPage />);
+        await screen.findByRole("group", { name: "Approved spend by category" });
+
+        fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
+        fireEvent.click(within(detail("pending-1")).getByRole("button", { name: "Reject…" }));
+        const dialog = screen.getByRole("dialog", { name: "Reject expense" });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Duplicate" }));
+        vi.useFakeTimers();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Reject expense" }));
+
+        // Pending was never in the shares, so rejecting it doesn't move them.
+        expect(tiles()).toBe("Software & Subscriptions100%");
+        await lapseUndoWindow();
+        expect(api.post).toHaveBeenCalledWith("/api/expenses/pending-1/approval", expect.objectContaining({ action: "reject" }));
+        expect(tiles()).toBe("Software & Subscriptions100%");
+      });
+
+      it("takes an approved expense's share out when it is moved back to review", async () => {
+        const approvedTaxi = { ...bigTaxi, approvalStatus: "approved", assetAllocationRevision: 2 };
+        listedExpenses = [expense, approvedTaxi];
+        listedSummary = {
+          totalAmount: 14678.76,
+          totalExpenses: 2,
+          companyAmount: 14678.76,
+          pocketAmount: 0,
+          pendingCount: 0,
+          pendingAmount: 0,
+          rejectedCount: 0,
+          byCategory: [
+            { categoryId: "category-2", name: "Travel", amount: 9000, count: 1 },
+            { categoryId: "category-1", name: "Software & Subscriptions", amount: 5678.76, count: 1 },
+          ],
+        };
+        vi.mocked(api.post).mockResolvedValue({ expense: { ...approvedTaxi, approvalStatus: "pending", assetAllocationRevision: 3 } });
+        render(<ExpensesPage />);
+        await screen.findByRole("group", { name: "Approved spend by category" });
+        expect(tiles()).toBe("Travel61%Software & Subscriptions39%");
+
+        fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
+        fireEvent.click(within(detail("pending-1")).getByRole("button", { name: /move back to review/i }));
+        fireEvent.click(within(screen.getByRole("dialog", { name: "Move back to review" })).getByRole("button", { name: "Move back to review" }));
+
+        await waitFor(() => expect(tiles()).toBe("Software & Subscriptions100%"));
+      });
     });
 
     it("keeps a rejected expense out of the totals and badges it", async () => {
@@ -979,7 +1201,7 @@ describe("ExpensesPage", () => {
       vi.useFakeTimers();
       fireEvent.click(within(dialog).getByRole("button", { name: "Reject expense" }));
 
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
       await lapseUndoWindow();
       expect(api.post).toHaveBeenCalledWith("/api/expenses/pending-1/approval", {
@@ -987,7 +1209,7 @@ describe("ExpensesPage", () => {
         revision: 0,
         reason: "Duplicate",
       });
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(screen.getAllByText("Rejected").length).toBeGreaterThan(0);
       expect(screen.getByText(byAmount("₹450.00"))).toHaveTextContent("(rejected, not in totals)");
     });
@@ -1004,7 +1226,7 @@ describe("ExpensesPage", () => {
       expect(screen.queryByRole("button", { name: "Taxi to client" })).not.toBeInTheDocument();
       // It left the filtered set, so it isn't added to this view's total either.
       const totals = screen.getByRole("region", { name: "Totals" });
-      expect(statValue(totals, "All time total")).toBe("₹0.00");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹0.00");
 
       await lapseUndoWindow();
       expect(api.post).toHaveBeenCalledTimes(1);
@@ -1091,7 +1313,7 @@ describe("ExpensesPage", () => {
       });
       render(<ExpensesPage />);
       const totals = await screen.findByRole("region", { name: "Totals" });
-      expect(statValue(totals, "All time total")).toBe("₹6,128.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹6,128.76");
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
@@ -1102,7 +1324,7 @@ describe("ExpensesPage", () => {
       await waitFor(() =>
         expect(api.post).toHaveBeenCalledWith("/api/expenses/pending-1/approval", expect.objectContaining({ action: "reopen", revision: 2 }))
       );
-      await waitFor(() => expect(statValue(totals, "All time total")).toBe("₹5,678.76"));
+      await waitFor(() => expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76"));
       expect(within(totals).getByText("1 approved expense")).toBeInTheDocument();
       expect(statValue(totals, "Awaiting approval")).toBe("₹450.00");
       expect(within(totals).getByText("1 expense · not in total")).toBeInTheDocument();
@@ -1125,7 +1347,7 @@ describe("ExpensesPage", () => {
       fireEvent.click(within(screen.getByRole("dialog", { name: "Move back to review" })).getByRole("button", { name: "Move back to review" }));
 
       await waitFor(() => expect(screen.queryByRole("button", { name: "Taxi to client" })).not.toBeInTheDocument());
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(screen.getByText("Showing 1 of 1 item · each trip counts as one")).toBeInTheDocument();
     });
 
@@ -1212,7 +1434,7 @@ describe("ExpensesPage", () => {
       expect(toastMock).toHaveBeenCalledWith("Resubmitted. An admin will review it again.");
       expect(statValue(totals, "Awaiting approval")).toBe("₹900.00");
       expect(within(totals).queryByRole("button", { name: /rejected — see why/ })).not.toBeInTheDocument();
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
       expect(within(detail("rejected-1")).getByText(/An admin will review this/)).toBeInTheDocument();
       // "Resubmit as is…" is gone with the rejection: focus goes to the row rather than the page.
       await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Team lunch" })));
@@ -1257,7 +1479,7 @@ describe("ExpensesPage", () => {
         fireEvent.click(within(screen.getByRole("dialog", { name: "Resubmit for approval" })).getByRole("button", { name: "Resubmit" }));
 
         await waitFor(() => expect(statValue(totals, "Awaiting approval")).toBe("₹350.00"));
-        expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+        expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
         expect(within(totals).queryByRole("button", { name: /rejected — see why/ })).not.toBeInTheDocument();
       });
 
@@ -1386,7 +1608,7 @@ describe("ExpensesPage", () => {
       expect(within(detail()).queryByText(LOCKED)).not.toBeInTheDocument();
       vi.useFakeTimers();
       fireEvent.click(within(detail()).getByRole("button", { name: /^Delete$/ }));
-      expect(statValue(totals, "All time total")).toBe("₹5,678.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹5,678.76");
 
       await lapseUndoWindow();
       expect(api.delete).toHaveBeenCalledWith("/api/expenses/approved-1");
@@ -1416,11 +1638,67 @@ describe("ExpensesPage", () => {
       expect(toastMock).toHaveBeenCalledWith(LOCKED, "error");
       expect(screen.getByRole("button", { name: "Taxi to client" })).toBeInTheDocument();
       // Re-read: it is approved now, so it moves into the total, and only the master admin may delete it.
-      await waitFor(() => expect(statValue(totals, "All time total")).toBe("₹7,328.76"));
+      await waitFor(() => expect(statValue(totals, "Approved spend · All time")).toBe("₹7,328.76"));
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Delete Taxi to client" })).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Taxi to client" }));
       expect(within(detail()).getByText(LOCKED)).toBeInTheDocument();
+    });
+
+    it("moves a user's category share by their own share of a shared bill, not the whole bill", async () => {
+      const ravi = { _id: "user-2", name: "Ravi", email: "ravi@example.com" };
+      // ₹1,000 cab, Manas's own: he paid ₹350 from pocket, Ravi ₹650 on the company card.
+      const cab = {
+        ...expense,
+        _id: "shared-1",
+        title: "Offsite cab",
+        amount: 1000,
+        amountInBaseCurrency: 1000,
+        approvalStatus: "pending",
+        paymentSource: "multiple",
+        pocketAmount: 350,
+        pocketAmountInBaseCurrency: 350,
+        category: { _id: "category-2", name: "Travel" },
+        payments: [
+          { paidBy: manas, amount: 350, amountInBaseCurrency: 350, source: "pocket" },
+          { paidBy: ravi, amount: 650, amountInBaseCurrency: 650, source: "company" },
+        ],
+        createdBy: manas,
+        assetAllocationRevision: 0,
+      };
+      listedExpenses = [expense, approvedDinner, cab];
+      listedSummary = {
+        totalAmount: 6878.76,
+        totalExpenses: 2,
+        companyAmount: 6878.76,
+        pocketAmount: 0,
+        pendingCount: 1,
+        pendingAmount: 350,
+        rejectedCount: 0,
+        byCategory: [{ categoryId: "category-1", name: "Software & Subscriptions", amount: 6878.76, count: 2 }],
+      };
+      // He tries to delete it, but it was approved meanwhile: the re-read brings it into the totals.
+      vi.mocked(api.delete).mockRejectedValueOnce(new ApiError(LOCKED, 403, { error: LOCKED, code: "approved_locked" }));
+      const defaultGet = vi.mocked(api.get).getMockImplementation()!;
+      vi.mocked(api.get).mockImplementation((url: string) =>
+        url === "/api/expenses/shared-1"
+          ? Promise.resolve({ expense: { ...cab, approvalStatus: "approved", assetAllocationRevision: 1 } })
+          : defaultGet(url)
+      );
+      render(<ExpensesPage />);
+      const totals = await screen.findByRole("region", { name: "Totals" });
+      const shares = () =>
+        screen.getByRole("group", { name: "Approved spend by category" }).textContent!.replace(/^Where it went/, "");
+      expect(shares()).toBe("Software & Subscriptions100%");
+
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: "Delete Offsite cab" }));
+      await lapseUndoWindow();
+      vi.useRealTimers();
+
+      await waitFor(() => expect(statValue(totals, "Approved spend · All time")).toBe("₹7,228.76"));
+      // His ₹350 of 7,228.76 (the whole ₹1,000 would read 87% / 13%).
+      expect(shares()).toBe("Software & Subscriptions95%Travel5%");
     });
 
     it("puts the row and its awaiting-approval figure back when the server refuses for another reason", async () => {
@@ -1657,12 +1935,12 @@ describe("ExpensesPage", () => {
       const totals = screen.getByRole("region", { name: "Totals" });
       vi.useFakeTimers();
       fireEvent.click(within(pinned).getByRole("button", { name: "Approve" }));
-      expect(statValue(totals, "All time total")).toBe("₹7,178.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹7,178.76");
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
 
       await lapseUndoWindow();
       expect(api.post).toHaveBeenCalledWith("/api/expenses/expense-9/approval", { action: "approve", revision: 0 });
-      expect(statValue(totals, "All time total")).toBe("₹7,178.76");
+      expect(statValue(totals, "Approved spend · All time")).toBe("₹7,178.76");
       expect(within(totals).queryByText("Awaiting approval")).not.toBeInTheDocument();
     });
 

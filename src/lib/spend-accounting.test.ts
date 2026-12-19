@@ -32,7 +32,13 @@ import {
   type PaymentEntry,
   type PaymentSource,
 } from "@/lib/expense";
-import { buildExpenseFilter, expenseSummaryPipeline, getExpenseSummary } from "@/lib/expense-query";
+import { countsAsSpend } from "@/lib/approval";
+import {
+  buildExpenseFilter,
+  expenseSummaryPipeline,
+  getExpenseSummary,
+  type CategorySpend,
+} from "@/lib/expense-query";
 
 type Doc = Record<string, unknown> & { _id: mongoose.Types.ObjectId };
 type Money = { total: number; pocket: number; company: number };
@@ -127,6 +133,30 @@ function summaryFor(viewer: AuthUser, docs: Doc[], params = "") {
 }
 
 const ZERO = { total: 0, pocket: 0, company: 0 };
+
+/**
+ * The summary `viewer` gets with the per-category split (as GET /api/expenses
+ * returns it), run through getExpenseSummary over `docs`, with `categories` as
+ * the Category collection.
+ */
+async function summaryWithCategories(
+  viewer: AuthUser,
+  docs: Doc[],
+  categories: { _id: mongoose.Types.ObjectId; name: string }[],
+  params = ""
+) {
+  const resolve = (name: string) => (name === "categories" ? categories : []);
+  vi.mocked(Expense.aggregate).mockImplementation(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ((pipeline: any[]) => Promise.resolve(new Aggregator(pipeline, { collectionResolver: resolve }).run(docs))) as never
+  );
+  const summary = await getExpenseSummary(buildExpenseFilter(new URLSearchParams(params), viewer), viewer, null, {
+    byCategory: true,
+  });
+  return { ...summary, byCategory: summary.byCategory as CategorySpend[] };
+}
+
+const sumCents = (rows: CategorySpend[]) => rows.reduce((sum, row) => sum + moneyToCents(row.amount), 0);
 
 // ---------------------------------------------------------------------------
 // Worked examples, checked by hand to the paisa.
@@ -244,6 +274,153 @@ describe("spend accounting — worked examples", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Where it went: the summary's per-category split.
+
+describe("spend accounting — by category", () => {
+  const TRAVEL = oid("66c1884c0853f8a76a4dc001");
+  const MEALS = oid("66c1884c0853f8a76a4dc002");
+  const OFFICE = oid("66c1884c0853f8a76a4dc003");
+  const GONE = oid("66c1884c0853f8a76a4dc009"); // its Category document was deleted
+  const categories = [
+    { _id: TRAVEL, name: "Travel" },
+    { _id: MEALS, name: "Meals" },
+    { _id: OFFICE, name: "Office" },
+  ];
+
+  beforeEach(() => {
+    nextId = 2000;
+  });
+
+  function ledger() {
+    // A's ₹10,000 Travel bill: A paid ₹2,000, B ₹8,000.
+    const bill = store({
+      createdBy: A,
+      amount: 10000,
+      source: "multiple",
+      payments: [
+        { paidBy: A, amount: 2000, source: "pocket" },
+        { paidBy: B, amount: 8000, source: "pocket" },
+      ],
+      extra: { category: TRAVEL },
+    });
+    // B's $100 Meals at ₹83.47, three payers: ₹2,782.06 / ₹2,782.05 / ₹2,782.89.
+    const dollars = store({
+      createdBy: B,
+      amount: 100,
+      rate: 83.47,
+      source: "multiple",
+      payments: [
+        { paidBy: A, amount: 33.33, source: "pocket" },
+        { paidBy: B, amount: 33.33, source: "company" },
+        { paidBy: C, amount: 33.34, source: "pocket" },
+      ],
+      extra: { category: MEALS },
+    });
+    // C's €12.50 (₹1,140.43) with no category.
+    const euros = store({ createdBy: C, amount: 12.5, rate: 91.2345, source: "split", pocket: 5 });
+    // A legacy ₹500 Travel expense (no status, no pocket fields).
+    const legacy: Doc = { _id: newId(), createdBy: A, amount: 500, paymentSource: "company", category: TRAVEL };
+    // A submitted ₹300 Office that B (₹100) and C (₹200) paid: A's own share is nothing.
+    const lent = store({
+      createdBy: A,
+      amount: 300,
+      source: "multiple",
+      payments: [
+        { paidBy: B, amount: 100, source: "pocket" },
+        { paidBy: C, amount: 200, source: "company" },
+      ],
+      extra: { category: OFFICE, approvalStatus: "approved" },
+    });
+    // C's approved ₹100 in a category that has since been deleted.
+    const orphan = store({ createdBy: C, amount: 100, source: "pocket", extra: { category: GONE, approvalStatus: "approved" } });
+    // Awaiting approval: A's ₹1,234.56 Travel (A ₹234.56, B ₹1,000). Left out.
+    const pending = store({
+      createdBy: A,
+      amount: 1234.56,
+      source: "multiple",
+      payments: [
+        { paidBy: A, amount: 234.56, source: "pocket" },
+        { paidBy: B, amount: 1000, source: "pocket" },
+      ],
+      extra: { category: TRAVEL, approvalStatus: "pending" },
+    });
+    // Rejected: B's ₹999 Meals. Left out.
+    const rejected = store({ createdBy: B, amount: 999, source: "pocket", extra: { category: MEALS, approvalStatus: "rejected" } });
+    return [bill, dollars, euros, legacy, lent, orphan, pending, rejected];
+  }
+
+  const row = (categoryId: mongoose.Types.ObjectId | null, name: string, amount: number, count: number) => ({
+    categoryId: categoryId ? String(categoryId) : null,
+    name,
+    amount,
+    count,
+  });
+
+  it("gives an admin whole approved expenses per category, largest first", async () => {
+    const summary = await summaryWithCategories(ADMIN, ledger(), categories);
+    expect(summary.byCategory).toEqual([
+      row(TRAVEL, "Travel", 10500, 2),
+      row(MEALS, "Meals", 8347, 1),
+      row(null, "Uncategorised", 1140.43, 1),
+      row(OFFICE, "Office", 300, 1),
+      row(GONE, "Deleted category", 100, 1),
+    ]);
+    expect(summary.totalAmount).toBe(20387.43);
+    expect(sumCents(summary.byCategory)).toBe(moneyToCents(summary.totalAmount));
+  });
+
+  it("gives each user their own share per category, leaving out what awaits approval or was rejected", async () => {
+    const docs = ledger();
+    const a = await summaryWithCategories(asUser(A), docs, categories);
+    // ₹2,000 + ₹500 Travel (not the pending ₹234.56); Office dropped: A paid none of it.
+    expect(a.byCategory).toEqual([row(MEALS, "Meals", 2782.06, 1), row(TRAVEL, "Travel", 2500, 2)]);
+    expect(a.totalAmount).toBe(5282.06);
+    expect(a.pendingAmount).toBe(234.56);
+
+    const b = await summaryWithCategories(asUser(B), docs, categories);
+    // Not the pending ₹1,000 Travel or the rejected ₹999 Meals.
+    expect(b.byCategory).toEqual([
+      row(TRAVEL, "Travel", 8000, 1),
+      row(MEALS, "Meals", 2782.05, 1),
+      row(OFFICE, "Office", 100, 1),
+    ]);
+    expect(b.totalAmount).toBe(10882.05);
+
+    const c = await summaryWithCategories(asUser(C), docs, categories);
+    expect(c.byCategory).toEqual([
+      row(MEALS, "Meals", 2782.89, 1),
+      row(null, "Uncategorised", 1140.43, 1),
+      row(OFFICE, "Office", 200, 1),
+      row(GONE, "Deleted category", 100, 1),
+    ]);
+    expect(c.totalAmount).toBe(4223.32);
+
+    expect((await summaryWithCategories(asUser(D), docs, categories)).byCategory).toEqual([]);
+
+    for (const summary of [a, b, c]) {
+      expect(sumCents(summary.byCategory)).toBe(moneyToCents(summary.totalAmount));
+    }
+  });
+
+  it("follows the summary's filters", async () => {
+    const docs = ledger();
+    const travel = await summaryWithCategories(ADMIN, docs, categories, `category=${TRAVEL}`);
+    expect(travel.byCategory).toEqual([row(TRAVEL, "Travel", 10500, 2)]);
+    const bOnTravel = await summaryWithCategories(asUser(B), docs, categories, `category=${TRAVEL}`);
+    expect(bOnTravel.byCategory).toEqual([row(TRAVEL, "Travel", 8000, 1)]);
+  });
+
+  it("leaves byCategory out unless asked for", async () => {
+    vi.mocked(Expense.aggregate).mockImplementation(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ((pipeline: any[]) => Promise.resolve(new Aggregator(pipeline).run(ledger()))) as never
+    );
+    const summary = await getExpenseSummary(buildExpenseFilter(new URLSearchParams(), ADMIN), ADMIN);
+    expect(summary).not.toHaveProperty("byCategory");
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Randomized ledger: every rule checked against every other over many expenses.
 
 /** Deterministic PRNG (mulberry32), so a failure reproduces. */
@@ -338,11 +515,17 @@ function randomLedger(seed: number, size: number): Doc[] {
   return docs;
 }
 
+/**
+ * The randomized ledgers do real work (1,500 expenses, every viewer); with the
+ * whole suite running in parallel they can pass vitest's 5s default.
+ */
+const RANDOMIZED_TIMEOUT_MS = 30_000;
+
 describe.each([
   { seed: 1, size: 1500 },
   { seed: 20261125, size: 1500 },
   { seed: 987654321, size: 1500 },
-])("spend accounting — randomized ledger (seed $seed)", ({ seed, size }) => {
+])("spend accounting — randomized ledger (seed $seed)", { timeout: RANDOMIZED_TIMEOUT_MS }, ({ seed, size }) => {
   const docs = randomLedger(seed, size);
   const baseOf = (doc: Doc) => moneyToCents((doc.amountInBaseCurrency as number | undefined) ?? (doc.amount as number));
 
@@ -451,6 +634,54 @@ describe.each([
     for (const doc of docs) {
       expect(canViewExpense(doc, ADMIN)).toBe(true);
       expect(canModifyExpense(doc, ADMIN)).toBe(true);
+    }
+  });
+
+  it("splits every viewer's total by category to the paisa, approved expenses only", async () => {
+    // Mix in approval statuses and some uncategorised expenses.
+    const mixed: Doc[] = docs.map((doc, i) => {
+      const status = i % 7 === 0 ? "pending" : i % 11 === 0 ? "rejected" : i % 5 === 0 ? "approved" : undefined;
+      const { category, ...rest } = doc;
+      return { ...(i % 13 === 0 ? rest : { ...rest, category }), ...(status ? { approvalStatus: status } : {}) };
+    });
+    const categories = CATEGORIES.map((_id, i) => ({ _id, name: `Category ${i + 1}` }));
+    const viewers = [ADMIN, ...PEOPLE.map(asUser)];
+
+    for (const params of ["", `category=${CATEGORIES[1]}`, "from=2026-03-01&to=2026-08-31"]) {
+      const perCategory: Map<string, number>[] = [];
+      for (const viewer of viewers) {
+        const summary = await summaryWithCategories(viewer, mixed, categories, params);
+        expect(sumCents(summary.byCategory)).toBe(moneyToCents(summary.totalAmount));
+
+        // Independent check with the client mirror: approved, visible, the viewer's share.
+        const expected = new Map<string, { cents: number; count: number }>();
+        for (const doc of find(buildExpenseFilter(new URLSearchParams(params), viewer), mixed)) {
+          if (!countsAsSpend(doc as { approvalStatus?: "pending" | "approved" | "rejected" })) continue;
+          const key = doc.category ? String(doc.category) : "null";
+          const entry = expected.get(key) ?? { cents: 0, count: 0 };
+          entry.cents += moneyToCents(viewerAmounts(doc, viewer).total);
+          entry.count += 1;
+          expected.set(key, entry);
+        }
+        const nonEmpty = [...expected].filter(([, entry]) => entry.cents !== 0);
+        expect(summary.byCategory).toHaveLength(nonEmpty.length);
+        for (const [key, entry] of nonEmpty) {
+          const got = summary.byCategory.find((r) => String(r.categoryId) === key);
+          expect(got && { cents: moneyToCents(got.amount), count: got.count }).toEqual(entry);
+        }
+        for (const r of summary.byCategory) {
+          expect(r.name).toBe(r.categoryId === null ? "Uncategorised" : categories.find((c) => String(c._id) === r.categoryId)?.name);
+        }
+        const amounts = summary.byCategory.map((r) => r.amount);
+        expect(amounts).toEqual([...amounts].sort((x, y) => y - x));
+        perCategory.push(new Map(summary.byCategory.map((r) => [String(r.categoryId), moneyToCents(r.amount)])));
+      }
+
+      // The people's shares in each category add up to the admin's whole figure.
+      const [admin, ...people] = perCategory;
+      for (const [key, adminCents] of admin) {
+        expect(people.reduce((sum, rows) => sum + (rows.get(key) ?? 0), 0)).toBe(adminCents);
+      }
     }
   });
 

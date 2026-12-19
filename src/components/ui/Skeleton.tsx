@@ -47,8 +47,44 @@ export function ListPageSkeleton({ rows = 6 }: { rows?: number }) {
   );
 }
 
-/** Placeholder mirroring the expenses page: header, filters, totals, ledger rows. */
+/**
+ * Placeholder mirroring the expenses page (Hum): header, the tall totals sheet
+ * (card-rounded top, square torn bottom), the "Where it went" tiles, the
+ * status pills beside the labelled filters, then ledger rows.
+ */
 export function ExpenseListSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="animate-fade-in flex flex-col gap-6" role="status" aria-label="Loading expenses">
+      <HeaderSkeleton />
+      <Skeleton className="h-[176px] w-full rounded-b-none rounded-t-card" />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Skeleton className="mr-1 h-4 w-24" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="mb-1 h-10 w-32" />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-11 w-24 rounded-full" />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-end gap-x-2 gap-y-3">
+          {["w-[240px]", "w-[180px]", "w-[180px]", "w-[180px]"].map((width, i) => (
+            <div key={i} className={cn("flex max-w-full flex-col gap-1", width)}>
+              <Skeleton className="h-3 w-16" />
+              <Skeleton className="h-11 w-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+      <RowsSkeleton rows={rows} rowClass="h-[58px]" />
+    </div>
+  );
+}
+
+/** Placeholder for the approval queue: header, a row of filters, ledger rows. */
+export function ReviewQueueSkeleton({ rows = 6 }: { rows?: number }) {
   return (
     <div className="animate-fade-in space-y-5" role="status" aria-label="Loading expenses">
       <HeaderSkeleton />

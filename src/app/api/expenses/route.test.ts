@@ -497,7 +497,8 @@ describe("GET /api/expenses", () => {
 
   function aggregateOver(source: Record<string, unknown>[]) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return ((pipeline: any[]) => Promise.resolve(new Aggregator(pipeline).run(source))) as never;
+    return ((pipeline: any[]) =>
+      Promise.resolve(new Aggregator(pipeline, { collectionResolver: () => [] }).run(source))) as never;
   }
 
   const titles = (body: { expenses: { title: string }[] }) => body.expenses.map((e) => e.title);
@@ -706,6 +707,8 @@ describe("GET /api/expenses", () => {
         pendingCount: 0,
         pendingAmount: 0,
         rejectedCount: 0,
+        // None of these has a category.
+        byCategory: [{ categoryId: null, name: "Uncategorised", amount: 600, count: 6 }],
       });
 
       const grouped = await (await get("?groupTrips=true&limit=3&includeSummary=true")).json();
@@ -793,6 +796,19 @@ describe("GET /api/expenses with shared expenses", () => {
   const goaCab = stored("Goa cab", "2026-10-06", RAVI, 300.3, "pocket", 300.3, [], goa);
   const docs = [sharedBill, ravisLicense, ashasBooks, goaDinner, goaCab];
 
+  // The venue and licence are Office, the Goa expenses Travel; Asha's books have no category.
+  const OFFICE = id("66c1884c0853f8a76a4da401");
+  const TRAVEL = id("66c1884c0853f8a76a4da402");
+  const categories = [
+    { _id: OFFICE, name: "Office" },
+    { _id: TRAVEL, name: "Travel" },
+  ];
+  Object.assign(sharedBill, { category: OFFICE });
+  Object.assign(ravisLicense, { category: OFFICE });
+  Object.assign(goaDinner, { category: TRAVEL });
+  Object.assign(goaCab, { category: TRAVEL });
+  const resolveCollection = (name: string) => (name === "categories" ? categories : []);
+
   function chain(result: unknown) {
     const query = {
       populate: vi.fn(() => query),
@@ -836,7 +852,8 @@ describe("GET /api/expenses with shared expenses", () => {
     vi.mocked(connectDB).mockResolvedValue(undefined as never);
     vi.mocked(Expense.aggregate).mockImplementation(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ((pipeline: any[]) => Promise.resolve(new Aggregator(pipeline).run(docs))) as never
+      ((pipeline: any[]) =>
+        Promise.resolve(new Aggregator(pipeline, { collectionResolver: resolveCollection }).run(docs))) as never
     );
     vi.mocked(Expense.find).mockImplementation(((filter: Record<string, unknown>) => findChain(filter)) as never);
     vi.mocked(Expense.countDocuments).mockImplementation(((filter: Record<string, unknown>) =>
@@ -870,6 +887,11 @@ describe("GET /api/expenses with shared expenses", () => {
     pocketAmount: 10299.8,
     companyAmount: 500,
     ...NOTHING_PENDING,
+    // ₹8,000 + ₹500 Office; ₹1,999.50 + ₹300.30 Travel.
+    byCategory: [
+      { categoryId: String(OFFICE), name: "Office", amount: 8500, count: 2 },
+      { categoryId: String(TRAVEL), name: "Travel", amount: 2299.8, count: 2 },
+    ],
   };
 
   it("lists a payer the shared bills others submitted, and sums only their share", async () => {
@@ -897,6 +919,11 @@ describe("GET /api/expenses with shared expenses", () => {
       pocketAmount: 2100.1,
       companyAmount: 1150.65,
       ...NOTHING_PENDING,
+      byCategory: [
+        { categoryId: String(OFFICE), name: "Office", amount: 2000, count: 1 },
+        { categoryId: String(TRAVEL), name: "Travel", amount: 1000.5, count: 1 },
+        { categoryId: null, name: "Uncategorised", amount: 250.25, count: 1 },
+      ],
     };
 
     const flat = await get("?limit=20&includeSummary=true");
@@ -928,6 +955,11 @@ describe("GET /api/expenses with shared expenses", () => {
       pocketAmount: 12399.9,
       companyAmount: 1650.65,
       ...NOTHING_PENDING,
+      byCategory: [
+        { categoryId: String(OFFICE), name: "Office", amount: 10500, count: 2 },
+        { categoryId: String(TRAVEL), name: "Travel", amount: 3300.3, count: 2 },
+        { categoryId: null, name: "Uncategorised", amount: 250.25, count: 1 },
+      ],
     });
 
     // Ravi's credited expenses, whole, with his share as Spend by User counts it.
@@ -937,6 +969,11 @@ describe("GET /api/expenses with shared expenses", () => {
       pocketAmount: 12299.8,
       companyAmount: 1500.5,
       ...NOTHING_PENDING,
+      // Whole expenses credited to Ravi; Asha's books aren't among them.
+      byCategory: [
+        { categoryId: String(OFFICE), name: "Office", amount: 10500, count: 2 },
+        { categoryId: String(TRAVEL), name: "Travel", amount: 3300.3, count: 2 },
+      ],
       payerSpend: { totalSpend: 10799.8, pocketSpend: 10299.8, companySpend: 500 },
     };
     const flat = await get(`?limit=20&includeSummary=true&paidBy=${RAVI}`);
@@ -948,6 +985,17 @@ describe("GET /api/expenses with shared expenses", () => {
     expect(grouped.summary).toEqual(payerSummary);
   });
 
+  it("skips the category split for lists that can hold no approved spend", async () => {
+    signIn(ADMIN, "admin");
+
+    // The approvals queue and the pending/rejected status filters: no split, not an empty one.
+    expect((await get("?limit=20&includeSummary=true&approval=pending")).summary).not.toHaveProperty("byCategory");
+    expect((await get("?limit=20&includeSummary=true&approval=rejected")).summary).not.toHaveProperty("byCategory");
+    // Approved (or no status filter) keeps it.
+    const approved = await get("?limit=20&includeSummary=true&approval=approved");
+    expect(approved.summary.byCategory.map((row: { name: string }) => row.name)).toEqual(["Office", "Travel", "Uncategorised"]);
+  });
+
   it("leaves a user's share of a shared bill awaiting approval out of their total, and reports it as pending", async () => {
     // Asha's ₹1,200.40 taxi, submitted for approval: Ravi paid ₹700.25 of it from pocket.
     const pendingTaxi = {
@@ -956,6 +1004,7 @@ describe("GET /api/expenses with shared expenses", () => {
         { paidBy: RAVI, amountInBaseCurrency: 700.25, source: "pocket" },
       ]),
       approvalStatus: "pending",
+      category: OFFICE,
     };
     // A rejected shared bill: counted, never summed.
     const rejectedLunch = {
@@ -964,11 +1013,13 @@ describe("GET /api/expenses with shared expenses", () => {
         { paidBy: RAVI, amountInBaseCurrency: 450, source: "pocket" },
       ]),
       approvalStatus: "rejected",
+      category: OFFICE,
     };
     const withPending = [...docs, pendingTaxi, rejectedLunch];
     vi.mocked(Expense.aggregate).mockImplementation(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ((pipeline: any[]) => Promise.resolve(new Aggregator(pipeline).run(withPending))) as never
+      ((pipeline: any[]) =>
+        Promise.resolve(new Aggregator(pipeline, { collectionResolver: resolveCollection }).run(withPending))) as never
     );
 
     signIn(RAVI, "user");
@@ -988,5 +1039,7 @@ describe("GET /api/expenses with shared expenses", () => {
     expect(admin.summary).toEqual(
       expect.objectContaining({ totalAmount: 14050.55, pendingCount: 1, pendingAmount: 1200.4, rejectedCount: 1 })
     );
+    // Neither the pending taxi nor the rejected lunch lands in Office.
+    expect(admin.summary.byCategory[0]).toEqual({ categoryId: String(OFFICE), name: "Office", amount: 10500, count: 2 });
   });
 });

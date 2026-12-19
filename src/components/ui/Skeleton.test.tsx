@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import Skeleton, {
   ListPageSkeleton,
   ExpenseListSkeleton,
+  ReviewQueueSkeleton,
   DashboardSkeleton,
   FormSkeleton,
 } from "@/components/ui/Skeleton";
@@ -29,6 +30,23 @@ describe("page skeletons", () => {
   it("ExpenseListSkeleton exposes a loading status", () => {
     render(<ExpenseListSkeleton />);
     expect(screen.getByRole("status", { name: /loading expenses/i })).toBeInTheDocument();
+  });
+
+  it("ExpenseListSkeleton opens with the totals sheet, the tiles and the pills/filters row, then the rows", () => {
+    const { container } = render(<ExpenseListSkeleton rows={4} />);
+    const status = screen.getByRole("status", { name: /loading expenses/i });
+    const [, sheet, tiles, controls] = Array.from(status.children) as HTMLElement[];
+    // The sheet: card-rounded top corners, a square (torn) bottom.
+    expect(sheet).toHaveClass("rounded-t-card", "rounded-b-none");
+    expect(tiles.querySelectorAll(".h-10")).toHaveLength(4);
+    expect(controls.querySelectorAll(".rounded-full")).toHaveLength(4);
+    expect(container.querySelectorAll(".h-\\[58px\\]")).toHaveLength(4);
+  });
+
+  it("ReviewQueueSkeleton exposes a loading status with the requested row count", () => {
+    const { container } = render(<ReviewQueueSkeleton rows={3} />);
+    expect(screen.getByRole("status", { name: /loading expenses/i })).toBeInTheDocument();
+    expect(container.querySelectorAll(".h-\\[58px\\]")).toHaveLength(3);
   });
 
   it("DashboardSkeleton exposes a loading status", () => {

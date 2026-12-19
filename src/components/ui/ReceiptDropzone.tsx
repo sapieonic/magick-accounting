@@ -70,8 +70,8 @@ export default function ReceiptDropzone({
       className={cn(
         "relative flex cursor-pointer flex-col items-center gap-1 rounded-panel border-[1.5px] border-dashed px-4 py-6 text-center",
         "transition-[background-color,border-color] duration-140",
-        "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent",
-        dragging ? "border-accent bg-tint-2" : "border-accent-line bg-tint hover:border-accent hover:bg-tint-2",
+        "focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus",
+        dragging ? "border-link bg-accent-soft" : "border-accent-line bg-tint hover:border-link hover:bg-tint-2",
         disabled && "pointer-events-none opacity-60",
         className
       )}

@@ -38,8 +38,8 @@ const SIDE_GUTTER = 16;
 /** `active` value for the "Clear selection" row, which sits above the options. */
 const CLEAR = -1;
 
-/** The keyboard's row: the same 2px accent ring a focused control gets. */
-const activeRowClass = "bg-hover shadow-[inset_0_0_0_2px_rgb(var(--accent))]";
+/** The keyboard's row: the same 2px blue focus ring a focused control gets. */
+const activeRowClass = "bg-hover shadow-[inset_0_0_0_2px_rgb(var(--focus))]";
 
 /**
  * A select-only combobox: focus stays on the trigger, which points at the

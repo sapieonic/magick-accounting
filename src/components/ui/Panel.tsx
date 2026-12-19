@@ -71,7 +71,16 @@ export default function Panel({
           )}
         </div>
       )}
-      <div className={cn("flex min-w-0 flex-1 flex-col", !flush && cn(panelPadX, "pb-5", !hasHead && "pt-5"), bodyClassName)}>
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          !flush && cn(panelPadX, "pb-5", !hasHead && "pt-5"),
+          // Flush rows run to the panel's edge: round the last one's fill (hover, selection) to the
+          // 20px corner instead of clipping the panel, which would cut off menus and card-stock edges.
+          flush && !footer && "[&>:last-child]:rounded-b-panel",
+          bodyClassName
+        )}
+      >
         {children}
       </div>
       {footer && (

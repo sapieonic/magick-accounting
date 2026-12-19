@@ -75,7 +75,7 @@ export function BudgetMeter({
         aria-valuetext={`${percent}%${hasPending ? `, plus ${formatBaseCurrency(pending)} awaiting approval` : ""}`}
       >
         <div
-          className={cn("h-full shrink-0 rounded-full", over ? "bg-danger" : warn ? "bg-pocket" : "bg-accent")}
+          className={cn("h-full shrink-0 rounded-full", over ? "bg-danger" : warn ? "bg-amber" : "bg-ink-2")}
           style={{ width: `${spentWidth}%` }}
         />
         {pendingWidth > 0 && (

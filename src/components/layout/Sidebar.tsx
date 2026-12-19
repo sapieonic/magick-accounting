@@ -82,14 +82,14 @@ function RailLink({
           aria-hidden="true"
           size={18}
           strokeWidth={ICON_STROKE}
-          // The accent marks the selection: the active icon carries it (>= 3:1 cue).
-          className={active ? "text-accent" : "text-ink-3"}
+          // The active icon is ink, the others ink-3; the active row's card step and lift mark it too.
+          className={active ? "text-ink" : "text-ink-3"}
         />
         {iconOnly && counted && (
           <span
             aria-hidden="true"
             data-testid="rail-count-dot"
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent"
+            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-link"
           />
         )}
       </span>
@@ -97,7 +97,7 @@ function RailLink({
       {!iconOnly && counted && (
         <span
           aria-hidden="true"
-          className="num shrink-0 text-xs font-medium text-accent"
+          className="num shrink-0 text-xs font-semibold text-link"
         >
           {shownCount(count)}
         </span>

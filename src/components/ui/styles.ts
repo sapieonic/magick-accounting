@@ -6,27 +6,27 @@
 import { cn } from "@/components/ui/cn";
 
 /** Hover/press colour transition used by every interactive surface. */
-export const transition = "transition-[background-color,border-color,color,box-shadow,transform] duration-140 ease-out";
+export const transition = "transition-[background-color,border-color,color,box-shadow,transform,translate] duration-140 ease-out";
 
 /** Visible focus ring for custom controls (native :focus-visible is global too). */
 export const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** `focusRing` for a visual box placed right after an `sr-only` `peer` input that takes the focus. */
 export const peerFocusRing =
-  "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent";
+  "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus";
 
 /** A 24px minimum target (WCAG 2.5.8) for a small inline control. */
 export const target24 = "inline-flex min-h-6 items-center";
 
 /**
  * Form controls get the `control-line` border (>= 3:1, WCAG 1.4.11); hover raises contrast.
- * Focus is an opaque 2px accent ring outside the border, independent of the border colour, so it
+ * Focus is an opaque 2px blue (focus) ring outside the border, independent of the border colour, so it
  * still shows on an invalid (danger border) or auto-filled control.
  */
 const control = cn(
   "rounded-control border border-control-line bg-surface text-sm text-ink placeholder:text-ink-3",
-  "hover:border-ink-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_rgb(var(--accent))]",
+  "hover:border-ink-3 focus-visible:outline-none focus-visible:shadow-[0_0_0_2px_rgb(var(--focus))]",
   "disabled:cursor-not-allowed disabled:bg-sunk disabled:text-ink-3",
   "aria-[invalid=true]:border-danger",
   transition
@@ -56,13 +56,13 @@ export const aiFilledClass = "!bg-accent-soft/50";
 /** Ledger list row: hairline top rule and hover tint. */
 export const rowClass = cn("border-t border-rule-2 hover:bg-hover", transition);
 
-/** Selected row: soft accent fill with a 3px inset indicator. */
-export const rowSelectedClass = "!bg-accent-soft shadow-[inset_3px_0_0_rgb(var(--accent))]";
+/** Selected row: soft pear fill with a 3px ink indicator (>= 3:1; pear alone is too light to mark it). */
+export const rowSelectedClass = "!bg-accent-soft shadow-[inset_3px_0_0_rgb(var(--ink))]";
 
-/** Inline text link in accent colour. */
+/** Inline text link in blue (Hum keeps pear for fills, never text). */
 export const linkClass = cn(
-  "font-medium text-accent hover:text-ink",
-  "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-accent",
+  "font-medium text-link hover:text-ink",
+  "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:text-link",
   transition
 );
 
@@ -92,19 +92,23 @@ export function ledgerPad(nested = false): string {
   return nested ? "pl-[calc(var(--panel-pad-x)+22px)] pr-[var(--panel-pad-x)]" : panelPadX;
 }
 
-/** Ruled surface: 1px rule, 8px radius, no shadow. */
+/** Ruled surface: 1px rule, 20px radius, no shadow. */
 export const panelClass = "rounded-panel border border-rule bg-surface";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "ghost-danger";
 export type ButtonSize = "sm" | "md";
 
+/** Cream card stock: a hairline ring and the paper edge below. */
+const creamStock = "stock grain bg-surface [--stock-ring:inset_0_0_0_1px_rgb(var(--rule))] [--stock-edge:var(--paper-edge)]";
+
 const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-ink hover:bg-accent-hover",
-  secondary: "border border-rule bg-surface text-ink hover:border-control-line hover:bg-hover",
-  ghost: "text-ink-2 hover:bg-tint-2 hover:text-ink",
-  danger: "border border-rule bg-surface text-danger hover:border-danger/40 hover:bg-danger-soft",
+  /** Pear card stock with its deeper pear edge: the page's one action. */
+  primary: "stock grain bg-accent font-semibold text-accent-ink [--stock-edge:var(--accent-line)] hover:bg-accent-hover",
+  secondary: cn(creamStock, "font-semibold text-ink hover:bg-hover"),
+  ghost: "font-medium text-ink-2 hover:bg-tint-2 hover:text-ink",
+  danger: cn(creamStock, "font-semibold text-danger hover:bg-danger-soft"),
   /** Quiet destructive control (delete icon in a row): ink until hovered. */
-  "ghost-danger": "text-ink-2 hover:bg-danger-soft hover:text-danger",
+  "ghost-danger": "font-medium text-ink-2 hover:bg-danger-soft hover:text-danger",
 };
 
 const buttonSizes: Record<ButtonSize, string> = {
@@ -119,7 +123,9 @@ export function buttonClass({
   fullWidth = false,
 }: { variant?: ButtonVariant; size?: ButtonSize; fullWidth?: boolean } = {}): string {
   return cn(
-    "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-control font-medium no-underline active:scale-[0.98]",
+    "inline-flex shrink-0 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-stock no-underline",
+    // Card stock presses down (.stock); a ghost button, which has none, still gives a little.
+    (variant === "ghost" || variant === "ghost-danger") && "active:scale-[0.98]",
     "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
     transition,
     focusRing,
@@ -135,7 +141,8 @@ export function iconButtonClass({
   size = "md",
 }: { variant?: ButtonVariant; size?: ButtonSize } = {}): string {
   return cn(
-    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control active:scale-[0.98]",
+    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control",
+    (variant === "ghost" || variant === "ghost-danger") && "active:scale-[0.98]",
     "disabled:pointer-events-none disabled:opacity-50",
     transition,
     focusRing,

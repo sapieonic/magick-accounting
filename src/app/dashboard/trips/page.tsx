@@ -74,7 +74,7 @@ function TripCard({ trip, today, showBudget }: { trip: TripListItem; today: stri
       className={cn(panelClass, "group flex min-w-0 flex-col gap-3 p-5 hover:border-ink-3 hover:bg-hover", transition, focusRing)}
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className={cn("min-w-0 [overflow-wrap:anywhere] group-hover:text-accent", sectionTitleClass)}>
+        <h3 className={cn("min-w-0 [overflow-wrap:anywhere] group-hover:text-link", sectionTitleClass)}>
           {trip.name}
         </h3>
         <TripStatusBadge status={trip.status}>{statusHint(trip, today)}</TripStatusBadge>

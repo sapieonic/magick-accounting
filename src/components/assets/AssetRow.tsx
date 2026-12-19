@@ -83,7 +83,7 @@ export default function AssetRow({ asset, openingReceipt, onOpenReceipt }: Asset
         <div className="flex min-w-0 flex-col gap-0.5">
           <Link
             href={`/dashboard/assets/${asset._id}`}
-            className="line-clamp-2 break-words font-medium text-ink after:absolute after:inset-0 after:content-[''] hover:text-accent"
+            className="line-clamp-2 break-words font-medium text-ink after:absolute after:inset-0 after:content-[''] hover:text-link"
           >
             {asset.name}
           </Link>
@@ -114,7 +114,7 @@ export default function AssetRow({ asset, openingReceipt, onOpenReceipt }: Asset
         {asset.canViewFinancials ? (
           <Link
             href={`/dashboard/expenses/${purchase._id}/edit`}
-            className="ell relative z-10 block text-sm text-ink-2 hover:text-accent"
+            className="ell relative z-10 block text-sm text-ink-2 hover:text-link"
           >
             {purchase.title}
           </Link>

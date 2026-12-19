@@ -19,6 +19,7 @@ import {
   groupedExpensePagePipeline,
   parseExpensePageParams,
   parsePaidByParam,
+  toCategorySpend,
 } from "@/lib/expense-query";
 import { MAX_EXPENSE_PAGE, paidByFilter, payerSpendPipeline, visibleToUserFilter } from "@/lib/expense";
 import { APPROVED_MATCH, withApproved } from "@/lib/approval";
@@ -794,5 +795,35 @@ describe("expensePagination", () => {
       hasMore: true,
       nextCursor: encodeExpenseCursor(rows[0]),
     });
+  });
+});
+
+describe("toCategorySpend", () => {
+  it("adds up exactly to the rounded total when stored amounts are finer than a paisa", () => {
+    // Two older foreign-currency expenses stored unrounded: ₹833.333 each.
+    const rows = [
+      { _id: new mongoose.Types.ObjectId(), name: "Travel", amount: 833.333, count: 1 },
+      { _id: new mongoose.Types.ObjectId(), name: "Meals", amount: 833.333, count: 1 },
+    ];
+    const spend = toCategorySpend(rows, 1666.67);
+    expect(spend.map((row) => row.amount).reduce((a, b) => a + b, 0)).toBeCloseTo(1666.67, 10);
+    expect(spend.map((row) => row.amount).sort()).toEqual([833.33, 833.34]);
+  });
+
+  it("leaves paisa-exact rows as they are, drops empty ones and sorts largest first", () => {
+    const spend = toCategorySpend(
+      [
+        { _id: null, amount: 250.25, count: 1 },
+        { _id: new mongoose.Types.ObjectId(), name: "Office", amount: 8500, count: 2 },
+        { _id: new mongoose.Types.ObjectId(), name: "Empty", amount: 0, count: 1 },
+        { _id: new mongoose.Types.ObjectId(), name: null, amount: 10, count: 1 },
+      ],
+      8760.25
+    );
+    expect(spend.map(({ name, amount }) => [name, amount])).toEqual([
+      ["Office", 8500],
+      ["Uncategorised", 250.25],
+      ["Deleted category", 10],
+    ]);
   });
 });
