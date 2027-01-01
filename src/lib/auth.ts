@@ -12,6 +12,15 @@ export interface AuthUser {
   photoURL?: string;
 }
 
+/**
+ * People are recognised by their email, so it has to be proven theirs. Google
+ * always verifies it; this matters if another sign-in method is ever switched
+ * on in Firebase, where anyone could register a colleague's address.
+ */
+function hasUnverifiedEmail(decoded: { email_verified?: boolean }): boolean {
+  return decoded.email_verified === false;
+}
+
 export async function verifyAuth(req: NextRequest): Promise<AuthUser | NextResponse> {
   const authHeader = req.headers.get("authorization");
   if (!authHeader?.startsWith("Bearer ")) {
@@ -22,6 +31,9 @@ export async function verifyAuth(req: NextRequest): Promise<AuthUser | NextRespo
 
   try {
     const decoded = await adminAuth.verifyIdToken(token);
+    if (hasUnverifiedEmail(decoded)) {
+      return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+    }
     await connectDB();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -63,6 +75,7 @@ export async function verifyAndCreateUser(
     const decoded = await adminAuth.verifyIdToken(token);
     const email = decoded.email;
     if (!email) return { error: "No email in token", status: 400 };
+    if (hasUnverifiedEmail(decoded)) return { error: "This email address isn't verified", status: 403 };
 
     const domain = email.split("@")[1];
     await connectDB();

@@ -219,7 +219,7 @@ export default function TelegramBotSettings({ id = "telegram" }: { id?: string }
                   </a>{" "}
                   and send <code className="num rounded bg-sunk px-1">/newbot</code>.
                 </li>
-                <li>Pick a name and a username for the bot, e.g. &quot;Magick Expenses&quot;.</li>
+                <li>Pick a name and a username for the bot, e.g. &quot;Acme Expenses&quot;.</li>
                 <li>Paste the token BotFather gives you below and connect.</li>
               </ol>
             )}

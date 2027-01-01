@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/auth";
+import { APP_NAME } from "@/lib/brand";
 import { connectDB } from "@/lib/mongodb";
-import { sendMessage } from "@/lib/telegram";
+import { escapeHtml, sendMessage } from "@/lib/telegram";
 import {
   botDeepLink,
   generateLinkCode,
@@ -88,7 +89,7 @@ export async function DELETE(req: NextRequest) {
     await sendMessage(
       bot.token,
       before.telegram.chatId,
-      "🔌 This Telegram account was disconnected from Magick Accounting. You can link it again from your profile."
+      `🔌 This Telegram account was disconnected from ${escapeHtml(APP_NAME)}. You can link it again from your profile.`
     ).catch(() => undefined);
   }
 

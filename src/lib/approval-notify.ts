@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/lib/auth";
 import type { ReviewAction } from "@/lib/approval";
+import { APP_NAME } from "@/lib/brand";
 import { formatCurrency } from "@/lib/currency";
 import { escapeHtml, sendMessage, type InlineKeyboard } from "@/lib/telegram";
 import { getConnectedBot } from "@/lib/telegram-server";
@@ -104,7 +105,7 @@ export function renderReviewNotice(args: {
       : single
         ? `${appUrl}/dashboard/expenses?expand=${items[0].id}`
         : `${appUrl}/dashboard/expenses${reopened ? "?approval=pending" : ""}`;
-    keyboard = [[{ text: toFix ? "Fix and resubmit" : "Open in Magick Accounting", url }]];
+    keyboard = [[{ text: toFix ? "Fix and resubmit" : `Open in ${APP_NAME}`, url }]];
   }
   return { html: lines.join("\n"), keyboard };
 }

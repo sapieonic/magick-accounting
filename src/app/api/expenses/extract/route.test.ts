@@ -4,7 +4,7 @@ import { POST } from "./route";
 import { verifyAuth } from "@/lib/auth";
 import { connectDB } from "@/lib/mongodb";
 import { renderPdfFirstPageToPng } from "@/lib/pdf";
-import { callDatabricksClaude } from "@/lib/databricks";
+import { callDatabricksClaude, DatabricksNotConfiguredError } from "@/lib/databricks";
 import Category from "@/models/Category";
 import Currency from "@/models/Currency";
 
@@ -50,6 +50,15 @@ describe("POST /api/expenses/extract", () => {
       currency: "cur-1",
       category: "cat-1",
       travelType: "cab",
+    });
+  });
+
+  it("says so plainly when auto-fill isn't set up", async () => {
+    vi.mocked(callDatabricksClaude).mockRejectedValue(new DatabricksNotConfiguredError());
+    const response = await POST(upload("image/png"));
+    expect(response.status).toBe(503);
+    await expect(response.json()).resolves.toEqual({
+      error: "Auto-fill isn't set up for your organization. Please fill the form manually.",
     });
   });
 

@@ -132,7 +132,7 @@ describe("AdminSettingsPage", () => {
 
   it("uses sentence case in the invoice defaults copy", async () => {
     render(<AdminSettingsPage />);
-    expect(await screen.findByLabelText("Seller name")).toHaveAttribute("placeholder", "e.g. Magickvoice LLP");
+    expect(await screen.findByLabelText("Seller name")).toHaveAttribute("placeholder", "e.g. Acme Technologies LLP");
     expect(screen.getByText("Applied to every invoice — shown above Place of supply.")).toBeInTheDocument();
   });
 });

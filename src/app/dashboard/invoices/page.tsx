@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, Receipt } from "lucide-react";
 import { api } from "@/lib/api";
+import { COMPANY_NAME } from "@/lib/brand";
 import { downloadBlob } from "@/lib/download";
 import { dateKey } from "@/lib/month";
 import { useAuth } from "@/contexts/AuthContext";
@@ -62,7 +63,7 @@ export default function InvoicesPage() {
     discountDescription: "",
   });
   const [seller, setSeller] = useState({
-    name: process.env.NEXT_PUBLIC_APP_NAME || "",
+    name: COMPANY_NAME,
     email: "",
     gstin: "",
     address: "",

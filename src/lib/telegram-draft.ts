@@ -1,4 +1,5 @@
 import { format, parseISO } from "date-fns";
+import { APP_NAME } from "@/lib/brand";
 import { formatCurrency } from "@/lib/currency";
 import { escapeHtml, type InlineKeyboard, type InlineKeyboardButton } from "@/lib/telegram";
 
@@ -282,7 +283,7 @@ export function renderSavedCard(
     : ["✅ <b>Expense saved</b>"];
   return {
     html: [...header, "", ...summaryLines(draft)].join("\n"),
-    keyboard: expenseUrl ? [[{ text: "Open in Magick Accounting", url: expenseUrl }]] : [],
+    keyboard: expenseUrl ? [[{ text: `Open in ${APP_NAME}`, url: expenseUrl }]] : [],
   };
 }
 

@@ -10,10 +10,10 @@
 //             have come from Telegram.
 //
 // Anything else stays without a source and shows no mark in the list.
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env"; // CommonJS: no named exports
 import mongoose from "mongoose";
 
-loadEnvConfig(process.cwd());
+nextEnv.loadEnvConfig(process.cwd());
 const uri = process.env.MONGODB_URI;
 if (!uri) throw new Error("MONGODB_URI environment variable is required");
 

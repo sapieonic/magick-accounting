@@ -2,16 +2,17 @@ import type { Metadata } from "next";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ToastProvider } from "@/components/ui/Toast";
+import { APP_NAME } from "@/lib/brand";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Magick Accounting",
-    template: "%s | Magick Accounting",
+    default: APP_NAME,
+    template: `%s | ${APP_NAME}`,
   },
   description: "Simple expense management for your organization",
-  applicationName: "Magick Accounting",
+  applicationName: APP_NAME,
   keywords: ["accounting", "expenses", "finance", "management"],
 };
 

@@ -14,7 +14,11 @@ vi.mock("@/lib/telegram-server", async (importOriginal) => ({
   getConnectedBot: vi.fn(),
 }));
 vi.mock("@/lib/telegram-bot", () => ({ discardPendingDrafts: vi.fn().mockResolvedValue(0) }));
-vi.mock("@/lib/telegram", () => ({ sendMessage: vi.fn().mockResolvedValue({}) }));
+vi.mock("@/lib/telegram", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/telegram")>()),
+  sendMessage: vi.fn().mockResolvedValue({}),
+}));
+vi.mock("@/lib/brand", () => ({ APP_NAME: "Smith & Sons" }));
 vi.mock("@/models/User", () => ({ default: { findById: vi.fn(), updateOne: vi.fn(), findByIdAndUpdate: vi.fn() } }));
 
 const BOT = {
@@ -79,7 +83,7 @@ describe("/api/telegram/link", () => {
       $set: { telegram: null, telegramLinkCodeHash: null, telegramLinkCodeExpiresAt: null },
     });
     expect(discardPendingDrafts).toHaveBeenCalledWith("u1", BOT);
-    expect(sendMessage).toHaveBeenCalledWith("t", 42, expect.stringContaining("disconnected"));
+    expect(sendMessage).toHaveBeenCalledWith("t", 42, expect.stringContaining("disconnected from Smith &amp; Sons."));
     expect(body.link).toBeNull();
   });
 });

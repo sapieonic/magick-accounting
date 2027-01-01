@@ -33,6 +33,7 @@ import {
   type ExpenseFormValues,
   type ExpenseLookups,
 } from "@/components/expenses/form/types";
+import { RECEIPT_AUTO_FILL } from "@/lib/features";
 import { dayKey, isWithinTrip, type TravelType } from "@/lib/trip";
 import { ICON_STROKE } from "@/components/ui/styles";
 
@@ -107,7 +108,7 @@ export default function NewExpensePage() {
 
   // Open the AI-upload modal on arrival unless the user opted out earlier.
   useEffect(() => {
-    if (shouldOfferUploadModal()) setShowUploadModal(true);
+    if (RECEIPT_AUTO_FILL && shouldOfferUploadModal()) setShowUploadModal(true);
   }, []);
 
   const [form, setForm] = useState<ExpenseFormValues>(() =>
@@ -250,7 +251,7 @@ export default function NewExpensePage() {
       .catch(() => toast("Users could not be loaded; assets can still be left unassigned", "info"));
   }, [isAdmin, toast]);
 
-  // Attaches a receipt file and, for images and PDFs, asks the AI to pre-fill the form.
+  // Attaches a receipt file and, where auto-fill is on, has images and PDFs pre-fill the form.
   const processReceiptFile = useCallback(
     async (file: File) => {
       if (file.size > MAX_RECEIPT_SIZE) {
@@ -262,6 +263,8 @@ export default function NewExpensePage() {
       setAiFilled(null);
       setReadCount(null);
       setExtractFailed(false);
+
+      if (!RECEIPT_AUTO_FILL) return;
 
       if (!EXTRACTABLE_TYPES.includes(file.type)) {
         setShowUploadModal(false);
@@ -426,16 +429,18 @@ export default function NewExpensePage() {
             onRemove={removeReceipt}
             disabled={extracting}
             emptyPrompt={
-              <>
-                <Upload aria-hidden="true" size={24} strokeWidth={ICON_STROKE} className="mb-1 text-ink-3" />
-                <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-                  <ScanText aria-hidden="true" size={15} strokeWidth={ICON_STROKE} className="text-ink-2" />
-                  Upload a receipt to auto-fill the form
-                </span>
-                <span className="text-xs text-ink-3">
-                  Click, drag &amp; drop, or paste · JPEG, PNG, WebP, or PDF up to 10MB
-                </span>
-              </>
+              RECEIPT_AUTO_FILL && (
+                <>
+                  <Upload aria-hidden="true" size={24} strokeWidth={ICON_STROKE} className="mb-1 text-ink-3" />
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+                    <ScanText aria-hidden="true" size={15} strokeWidth={ICON_STROKE} className="text-ink-2" />
+                    Upload a receipt to auto-fill the form
+                  </span>
+                  <span className="text-xs text-ink-3">
+                    Click, drag &amp; drop, or paste · JPEG, PNG, WebP, or PDF up to 10MB
+                  </span>
+                </>
+              )
             }
             status={
               readState && (
