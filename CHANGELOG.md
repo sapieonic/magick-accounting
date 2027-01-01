@@ -1,3 +1,10 @@
+# [1.21.0](https://github.com/sapieonic/magick-accounting/compare/v1.20.0...v1.21.0) (2027-01-01)
+
+
+### Features
+
+* branded customer deployments with Terraform ([#39](https://github.com/sapieonic/magick-accounting/issues/39)) ([62a7f09](https://github.com/sapieonic/magick-accounting/commit/62a7f09704b5eb6624b4cda4eb7669fe7ed72e9a))
+
 # [1.20.0](https://github.com/sapieonic/magick-accounting/compare/v1.19.0...v1.20.0) (2026-12-19)
 
 
