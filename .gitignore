@@ -45,3 +45,13 @@ gha-creds-*.json
 # Claude Code: personal settings and local worktrees
 .claude/settings.local.json
 .claude/worktrees/
+
+# Terraform: working files and state (which holds secrets)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+# Customers' settings and logos stay out of this repository while it is public;
+# see infra/terraform/README.md
+/infra/terraform/customers/*
+!/infra/terraform/customers/_example/
