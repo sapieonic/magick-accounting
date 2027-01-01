@@ -480,7 +480,7 @@ This project uses an automated AI code review system powered by Gemini.
 
 ### A deployment for a customer
 
-Each organization gets its own deployment, with its own database, bucket, sign-in, domain, name and logo. The Terraform in [`infra/terraform`](infra/terraform/README.md) creates all of it from one small settings file and a logo.
+Each organization gets its own deployment, with its own database, bucket, sign-in, domain, name and logo. The Terraform in [`infra/terraform`](infra/terraform/README.md) creates all of it from one small settings file and a logo. Start with the [step-by-step guide](docs/customer-deployment-guide.md).
 
 ### By hand
 

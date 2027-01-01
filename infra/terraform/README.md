@@ -2,6 +2,8 @@
 
 Each customer gets their own copy of the app: their own database, receipts bucket, Google sign-in, domain, name and logo. Nothing is shared between customers, and each has their own Terraform state.
 
+**First time?** Follow the [step-by-step guide](../../docs/customer-deployment-guide.md), which also covers keeping our own app untouched. This page is the reference.
+
 | Where | What Terraform creates |
 |---|---|
 | Vercel | Project on the release branch, settings, domain, first deployment |
