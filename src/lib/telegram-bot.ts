@@ -22,6 +22,7 @@ import {
   RECEIPT_MAX_SIZE,
   type ExtractedExpense,
 } from "@/lib/receipt-extract";
+import { RECEIPT_AUTO_FILL } from "@/lib/features";
 import {
   answerCallbackQuery,
   callTelegram,
@@ -96,9 +97,13 @@ const HELP_TEXT = [
   "Send me any of these and I'll turn it into an expense:",
   "• a 📷 <b>photo</b> of a receipt",
   "• an <b>invoice or receipt file</b> (PDF, JPEG, PNG or WebP)",
-  "• a <b>forwarded message</b>, e.g. a payment confirmation or booking email",
-  "",
-  "Add a caption to a photo to give me more context. I'll read the details, ask for anything missing, and save it once you confirm.",
+  ...(RECEIPT_AUTO_FILL
+    ? [
+        "• a <b>forwarded message</b>, e.g. a payment confirmation or booking email",
+        "",
+        "Add a caption to a photo to give me more context. I'll read the details, ask for anything missing, and save it once you confirm.",
+      ]
+    : ["", "I'll ask you for the details and save it once you confirm."]),
   "",
   "/cancel — discard the expense you're adding",
   "/unlink — disconnect this Telegram account",
@@ -347,7 +352,8 @@ async function handleReceipt(msg: TelegramMessage, user: LinkedUser, bot: Connec
     return;
   }
 
-  const status = await sendMessage(bot.token, chatId, "⏳ Reading your receipt…", undefined, msg.message_id);
+  const progress = RECEIPT_AUTO_FILL ? "⏳ Reading your receipt…" : "⏳ Saving your receipt…";
+  const status = await sendMessage(bot.token, chatId, progress, undefined, msg.message_id);
   await sendChatAction(bot.token, chatId);
 
   // Set while the uploaded file isn't owned by a draft yet, so a failure can delete it.

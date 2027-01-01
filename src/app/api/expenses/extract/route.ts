@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/auth";
+import { DatabricksNotConfiguredError } from "@/lib/databricks";
 import {
   extractExpense,
   isExtractableReceiptType,
@@ -44,6 +45,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: `${err.message} Please fill the form manually.` },
         { status: 422 }
+      );
+    }
+    if (err instanceof DatabricksNotConfiguredError) {
+      return NextResponse.json(
+        { error: "Auto-fill isn't set up for your organization. Please fill the form manually." },
+        { status: 503 }
       );
     }
     console.error("Receipt extraction error:", err);

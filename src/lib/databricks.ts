@@ -7,6 +7,14 @@ const DEFAULT_MODEL = "databricks-claude-sonnet-4-6";
 // Fail rather than hang: the Telegram webhook has a bounded time budget.
 const REQUEST_TIMEOUT_MS = 45_000;
 
+/** AI auto-fill isn't set up for this deployment. */
+export class DatabricksNotConfiguredError extends Error {
+  constructor() {
+    super("DATABRICKS_TOKEN is not configured");
+    this.name = "DatabricksNotConfiguredError";
+  }
+}
+
 export interface ContentBlock {
   type: "text" | "image_url";
   text?: string;
@@ -23,7 +31,7 @@ export async function callDatabricksClaude(
 ): Promise<string> {
   const token = process.env.DATABRICKS_TOKEN;
   if (!token) {
-    throw new Error("DATABRICKS_TOKEN is not configured");
+    throw new DatabricksNotConfiguredError();
   }
 
   const baseUrl = (process.env.DATABRICKS_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, "");

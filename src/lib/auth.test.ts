@@ -173,6 +173,13 @@ describe("verifyAndCreateUser", () => {
     expect(result).toEqual({ error: "No email in token", status: 400 });
   });
 
+  it("refuses an email the person hasn't proven is theirs, before creating anyone", async () => {
+    verifyIdToken.mockResolvedValue({ email: "admin@example.com", email_verified: false });
+    const result = await verifyAndCreateUser("tok");
+    expect(result).toEqual({ error: "This email address isn't verified", status: 403 });
+    expect(userCreate).not.toHaveBeenCalled();
+  });
+
   it("returns 403 when the email domain is not allowed", async () => {
     verifyIdToken.mockResolvedValue({ email: "x@blocked.com" });
     domainCountDocuments.mockResolvedValue(1);

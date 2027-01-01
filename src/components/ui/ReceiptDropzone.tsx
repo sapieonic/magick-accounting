@@ -76,7 +76,7 @@ export default function ReceiptDropzone({
         className
       )}
     >
-      {children ?? (
+      {children || (
         <>
           <Upload aria-hidden="true" size={22} strokeWidth={ICON_STROKE} className="mb-1 text-ink-3" />
           <span className="text-sm font-medium text-ink">

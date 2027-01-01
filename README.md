@@ -163,6 +163,7 @@ S3_BUCKET_NAME=magick-accounting-receipts
 # Application
 MASTER_ADMIN_EMAIL=admin@magickvoice.com
 NEXT_PUBLIC_APP_NAME=Magick Accounting   # page titles and Telegram messages
+# NEXT_PUBLIC_RECEIPT_AUTOFILL=off        # without DATABRICKS_TOKEN: stop offering to read receipts
 NEXT_PUBLIC_BRAND_NAME=MagickVoice       # name next to the logo
 ```
 

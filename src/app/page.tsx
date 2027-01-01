@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { CircleAlert, ScanText, Wallet, type LucideIcon } from "lucide-react";
+import { CircleAlert, Paperclip, ScanText, Wallet, type LucideIcon } from "lucide-react";
 import TelegramLogo from "@/components/ui/TelegramLogo";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTitle } from "@/hooks/useTitle";
@@ -10,14 +10,21 @@ import Spinner from "@/components/ui/Spinner";
 import Button from "@/components/ui/Button";
 import { ICON_STROKE } from "@/components/ui/styles";
 import BrandLogo from "@/components/layout/BrandLogo";
+import { RECEIPT_AUTO_FILL } from "@/lib/features";
 import Money, { withPaise } from "@/components/ui/Money";
 
 const FACTS: { icon: LucideIcon; title: string; text: string }[] = [
-  {
-    icon: ScanText,
-    title: "Receipts read for you",
-    text: "Upload a photo or PDF and auto-fill drafts the amount, date and category.",
-  },
+  RECEIPT_AUTO_FILL
+    ? {
+        icon: ScanText,
+        title: "Receipts read for you",
+        text: "Upload a photo or PDF and auto-fill drafts the amount, date and category.",
+      }
+    : {
+        icon: Paperclip,
+        title: "Receipts kept with the expense",
+        text: "Attach a photo or PDF, so the proof is there when someone asks.",
+      },
   {
     icon: Wallet,
     title: "Company or pocket",
@@ -126,8 +133,17 @@ function ReceiptMoment() {
 
       <div className="mt-10 flex min-w-0 flex-1 flex-col gap-3 rounded-panel border border-rule bg-surface p-4 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.7)]">
         <p className="flex items-center gap-1.5 text-xs text-ink-3">
-          <ScanText size={14} strokeWidth={ICON_STROKE} />
-          Read from the bill
+          {RECEIPT_AUTO_FILL ? (
+            <>
+              <ScanText size={14} strokeWidth={ICON_STROKE} />
+              Read from the bill
+            </>
+          ) : (
+            <>
+              <Paperclip size={14} strokeWidth={ICON_STROKE} />
+              Bill attached
+            </>
+          )}
         </p>
         <div className="flex flex-col gap-0.5">
           <p className="ell text-sm font-medium text-ink">Team lunch, Saffron Table</p>
