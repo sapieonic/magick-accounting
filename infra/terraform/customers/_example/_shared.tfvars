@@ -1,4 +1,4 @@
-# The same for every customer. Copy to customers/_shared.tfvars. No secrets here.
+# The same for every customer, existing ones included. Copy to customers/_shared.tfvars. No secrets here.
 
 github_repo    = "sapieonic/magick-accounting"
 vercel_team_id = "your-team"

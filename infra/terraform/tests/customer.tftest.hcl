@@ -71,7 +71,7 @@ run "defaults" {
   }
 
   assert {
-    condition     = !contains(nonsensitive(keys(local.app_secrets)), "DATABRICKS_TOKEN") && !contains(keys(local.app_config), "DATABRICKS_BASE_URL")
+    condition     = !contains(nonsensitive(keys(local.app_secrets)), "DATABRICKS_TOKEN") && !contains(keys(local.app_config), "DATABRICKS_BASE_URL") && local.app_config.NEXT_PUBLIC_RECEIPT_AUTOFILL == "off"
     error_message = "Receipts must not go to an AI endpoint nobody configured."
   }
 
@@ -88,6 +88,51 @@ run "defaults" {
   assert {
     condition     = vercel_project.this.git_repository.production_branch == "release" && vercel_project.this.preview_deployments_disabled
     error_message = "Customers should only run the release branch."
+  }
+}
+
+# A different fingerprint replaces the deployment; the mocked provider can't show that.
+run "changed_settings_change_the_fingerprint" {
+  variables {
+    brand_name = "Acme Traders"
+  }
+
+  assert {
+    condition     = vercel_deployment.this.meta.settings != run.defaults.deployment.settings
+    error_message = "New settings only take effect in a new deployment, which the fingerprint triggers."
+  }
+}
+
+run "separate_icon" {
+  variables {
+    customer_dir = "./tests/fixtures/with-icon"
+  }
+
+  assert {
+    condition     = endswith(aws_s3_object.branding["icon"].source, "/icon.png") && endswith(aws_s3_object.branding["logo"].source, "/logo.png")
+    error_message = "A customer's own icon should be used for the browser tab."
+  }
+}
+
+run "demo_cluster" {
+  variables {
+    atlas_tier = "M0"
+  }
+
+  assert {
+    condition     = mongodbatlas_advanced_cluster.this.replication_specs[0].region_configs[0].provider_name == "TENANT" && mongodbatlas_advanced_cluster.this.replication_specs[0].region_configs[0].electable_specs.instance_size == "M0"
+    error_message = "M0 is a shared (TENANT) cluster."
+  }
+}
+
+run "protection_can_be_lifted" {
+  variables {
+    protect_data = false
+  }
+
+  assert {
+    condition     = !mongodbatlas_advanced_cluster.this.termination_protection_enabled && google_project.this.deletion_policy == "DELETE"
+    error_message = "A customer must be removable once protect_data is off."
   }
 }
 
@@ -109,7 +154,7 @@ run "ai_auto_fill" {
   }
 
   assert {
-    condition     = nonsensitive(local.app_secrets.DATABRICKS_TOKEN) == "token" && local.app_config.DATABRICKS_BASE_URL == "https://example.com/serving-endpoints"
+    condition     = nonsensitive(local.app_secrets.DATABRICKS_TOKEN) == "token" && local.app_config.DATABRICKS_BASE_URL == "https://example.com/serving-endpoints" && !contains(keys(local.app_config), "NEXT_PUBLIC_RECEIPT_AUTOFILL")
     error_message = "Auto-fill settings should reach the app."
   }
 }
@@ -134,6 +179,39 @@ run "rejects_public_email_domain" {
     master_admin_email = "someone@gmail.com"
   }
   expect_failures = [var.email_domain]
+}
+
+run "rejects_indian_public_email_domain" {
+  command = plan
+  variables {
+    email_domain       = "yahoo.co.in"
+    master_admin_email = "someone@yahoo.co.in"
+  }
+  expect_failures = [var.email_domain]
+}
+
+run "accepts_company_domain_resembling_a_provider" {
+  command = plan
+  variables {
+    email_domain       = "live.acme.in"
+    master_admin_email = "finance@live.acme.in"
+  }
+}
+
+run "rejects_slug_google_refuses" {
+  command = plan
+  variables {
+    slug = "ssl-traders"
+  }
+  expect_failures = [var.slug]
+}
+
+run "rejects_two_google_parents" {
+  command = plan
+  variables {
+    google_folder_id = "2"
+  }
+  expect_failures = [var.google_folder_id]
 }
 
 run "rejects_admin_outside_email_domain" {

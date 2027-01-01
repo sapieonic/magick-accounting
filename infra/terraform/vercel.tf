@@ -23,7 +23,10 @@ locals {
       MASTER_ADMIN_EMAIL     = var.master_admin_email
       INITIAL_ALLOWED_DOMAIN = var.email_domain
     },
-    var.databricks_base_url == null ? {} : {
+    # Without AI the app doesn't offer to read receipts.
+    var.databricks_base_url == null ? {
+      NEXT_PUBLIC_RECEIPT_AUTOFILL = "off"
+      } : {
       DATABRICKS_BASE_URL = var.databricks_base_url
       DATABRICKS_MODEL    = var.databricks_model
     },
@@ -103,18 +106,17 @@ data "vercel_domain_config" "this" {
   domain             = vercel_project_domain.this.domain
 }
 
-# Settings only reach the app in a new build, so changing any of them redeploys.
-resource "terraform_data" "app_settings" {
-  input = nonsensitive(sha256(jsonencode([local.app_config, local.app_secrets, var.vercel_region])))
-}
-
 resource "vercel_deployment" "this" {
   project_id = vercel_project.this.id
   ref        = var.release_branch
   production = true
 
-  lifecycle {
-    replace_triggered_by = [terraform_data.app_settings]
+  # Settings only reach the app in a new build, so a change to any of them
+  # replaces the deployment. Vercel may reuse an earlier deployment of the same
+  # commit; it would come back with the old fingerprint, which fails the apply
+  # instead of leaving the customer on the old settings unnoticed.
+  meta = {
+    settings = nonsensitive(sha256(jsonencode([local.app_config, local.app_secrets, var.vercel_region])))
   }
 
   depends_on = [

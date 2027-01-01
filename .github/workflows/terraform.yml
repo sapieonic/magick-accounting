@@ -32,3 +32,6 @@ jobs:
 
       - name: Test
         run: terraform test
+
+      - name: Check customer.sh
+        run: shellcheck customer.sh tests/customer_sh_test.sh && ./tests/customer_sh_test.sh

@@ -8,6 +8,11 @@ variable "slug" {
     condition     = can(regex("^[a-z][a-z0-9-]{1,14}[a-z0-9]$", var.slug))
     error_message = "slug must be 3-16 characters: lowercase letters, digits and hyphens, starting with a letter and not ending with a hyphen."
   }
+
+  validation {
+    condition     = !can(regex("--|google|ssl|null|undefined", var.slug))
+    error_message = "slug can't contain two hyphens in a row, or google, ssl, null or undefined: Vercel and Google reject those names."
+  }
 }
 
 variable "customer_dir" {
@@ -53,7 +58,7 @@ variable "domain" {
 }
 
 variable "email_domain" {
-  description = "Everyone with a Google account on this email domain can sign in. Admins can add more domains in the app."
+  description = "Everyone with a Google account on this email domain can sign in. Only read on the very first sign-in; after that, admins manage domains in the app."
   type        = string
 
   validation {
@@ -61,14 +66,15 @@ variable "email_domain" {
     error_message = "email_domain must be a bare lowercase domain, e.g. acme.com."
   }
 
+  # Common providers, not all of them: the domain must belong to the customer.
   validation {
-    condition     = !contains(["gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "proton.me", "protonmail.com"], var.email_domain)
+    condition     = !can(regex("^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|rocketmail|icloud|me|mac|aol|gmx|proton|protonmail|pm|rediff|rediffmail|zoho|zohomail|yandex|mail|fastmail|sify|indiatimes)\\.(com|in|me|net|org|co|ru|de|fr|eu|com?\\.[a-z]{2})$", var.email_domain))
     error_message = "email_domain is a public email provider: anyone with such an address could sign in to the customer's books."
   }
 }
 
 variable "master_admin_email" {
-  description = "Becomes the master admin on first sign-in. Has to be on email_domain, or that sign-in is refused."
+  description = "Becomes the master admin if this is their first sign-in; changing it later promotes nobody. Has to be on email_domain, or that sign-in is refused."
   type        = string
 
   validation {

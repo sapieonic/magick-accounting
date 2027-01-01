@@ -6,6 +6,7 @@ provider "registry.terraform.io/hashicorp/aws" {
   constraints = "~> 6.75"
   hashes = [
     "h1:/FPftqWq3R9DtdAAJ4i5E9xT6H8i1VIrvueU4alm0EY=",
+    "h1:Pe5Gi5kqiPJT+iyswyufgK/KgH6GMYw4avtaEwERMwU=",
     "zh:116da9e475b3ea531f3bece1554acd8cd0ef3818df67101306be80873d835d7e",
     "zh:1225d42b18586a681f8d87f0c2e5ec20c3af2c2baf6be0460ad8a01dab333563",
     "zh:197b01e9da2f81f324edbd646af4dbeae870979922c5c17cd3fc97df49874992",
@@ -30,6 +31,7 @@ provider "registry.terraform.io/hashicorp/google-beta" {
   constraints = "~> 8.12"
   hashes = [
     "h1:/7cjFkefH5YjMh8xVIGl2p0+xId0Z8FG2POsKXKF1wM=",
+    "h1:ELhT5VXULTEjWXiQ4thPBZDLY+5JBdey41+hjZr87q4=",
     "zh:0a4e6cae3c06054aa6a05c987d9a9a06eaa4c29691c35b99cf5d573ffcb74ec4",
     "zh:1e7d3e94d5b2f3a1ad1fb9c90ab77b7c1db653f8bacdc36a410fd45d1a0cc52c",
     "zh:2f9a5e5dc1e31cbf781e08bb79b0043d2ceeaac237a268b6c3770d70a834dbaa",
@@ -49,6 +51,7 @@ provider "registry.terraform.io/hashicorp/random" {
   version     = "3.9.1"
   constraints = "~> 3.9"
   hashes = [
+    "h1:PlW+UZ4EElQF3NQwf41KQwavFujab3Czc51zu9dyVM8=",
     "h1:g40qr7yDmIpaur4SsK5BcOda3HSo1RJ6zHVMqN4EJ+0=",
     "zh:05f4734c1f0be840b711b3eff259ebc5fca436784c728955b1678078466f48d7",
     "zh:0b91bf19371d012434eba1deeb6aab77158def9b39601dcbd94450b3974a2a26",
@@ -71,6 +74,7 @@ provider "registry.terraform.io/mongodb/mongodbatlas" {
   constraints = "~> 2.23"
   hashes = [
     "h1:OmJfor7yx4qyRTR3aCqvUvB+7rve4G6WlEeRUuDRrLc=",
+    "h1:ydATHeEM8NjmHPjKDDkxqBrrVg+fl8GQuQbOd3ZPOJo=",
     "zh:07f51b0d0bbe46dafb44ffa3e6d04abb7d6705b3e8fd784cb8669f8712547e1b",
     "zh:12805e142c9e78a32f1d0d7bd919514382e145c4a6523829763cbe30164eccf4",
     "zh:23a9a876a1a33d09f59fbda0b67a8624ec46cef51442aeaabbc07ee846350ec9",
@@ -91,6 +95,7 @@ provider "registry.terraform.io/vercel/vercel" {
   version     = "5.34.0"
   constraints = "~> 5.34"
   hashes = [
+    "h1:77R8X9VCc7A9Lx1XCkHx1/iAZKo7up6AbWMmOvrCueM=",
     "h1:lIph84E4as/TdT/aY6GYJIU4g4lFHji5cpwnPpfWbTg=",
     "zh:03625321a5ff02ab069174a222c787d1b6d4809e7a9082ba74495aae64f0f1d4",
     "zh:0ef72902c1013f10844bd9a10acf05c248e56bdca50bb7a1b3bfc6434805dfd6",
