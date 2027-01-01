@@ -8,6 +8,7 @@ import Currency from "@/models/Currency";
 import Expense from "@/models/Expense";
 import { deleteObject, uploadObject } from "@/lib/s3";
 import { roundMoney } from "@/lib/asset";
+import { APP_NAME } from "@/lib/brand";
 import { buildPaymentFields, normalizeGstAmount, normalizePaymentSplit } from "@/lib/expense";
 import {
   creationApprovalFields,
@@ -112,7 +113,7 @@ function profileUrl(bot: ConnectedBot): string {
 
 function notLinkedText(bot: ConnectedBot): string {
   return [
-    "👋 I add expenses to <b>Magick Accounting</b>.",
+    `👋 I add expenses to <b>${escapeHtml(APP_NAME)}</b>.`,
     "",
     `To get started, link your account: open <a href="${escapeHtml(profileUrl(bot))}">your profile</a> in the app and tap <b>Link Telegram</b>.`,
   ].join("\n");
@@ -224,7 +225,7 @@ async function offerLink(code: string, chatId: number, bot: ConnectedBot): Promi
     bot.token,
     chatId,
     [
-      `Link this Telegram account to <b>${escapeHtml(user.name)}</b> (${escapeHtml(user.email)}) in Magick Accounting?`,
+      `Link this Telegram account to <b>${escapeHtml(user.name)}</b> (${escapeHtml(user.email)}) in ${escapeHtml(APP_NAME)}?`,
       "",
       "Expenses you send here will be added to that account. Only continue if it's yours.",
     ].join("\n"),
@@ -248,7 +249,7 @@ async function linkAccount(code: string, from: TelegramUser, chatId: number, bot
   if (!user) return expiredLinkText(bot);
 
   const takenMessage =
-    "This Telegram account is already linked to another Magick Accounting user. Send /unlink here first, then open the link from your profile again.";
+    `This Telegram account is already linked to another ${escapeHtml(APP_NAME)} user. Send /unlink here first, then open the link from your profile again.`;
   if (await User.exists({ "telegram.userId": from.id, _id: { $ne: user._id } })) return takenMessage;
 
   try {
@@ -286,7 +287,7 @@ async function unlinkFromChat(user: LinkedUser, chatId: number, bot: ConnectedBo
   await sendMessage(
     bot.token,
     chatId,
-    "🔌 This Telegram account is no longer linked to Magick Accounting. You can link it again from your profile."
+    `🔌 This Telegram account is no longer linked to ${escapeHtml(APP_NAME)}. You can link it again from your profile.`
   );
 }
 
@@ -631,7 +632,7 @@ async function setDraftAmount(
       await sendMessage(
         bot.token,
         chatId,
-        `${escapeHtml(reply.currencyCode)} isn't a currency in Magick Accounting yet. Reply with just the number, or ask an admin to add it in Settings.`
+        `${escapeHtml(reply.currencyCode)} isn't a currency in ${escapeHtml(APP_NAME)} yet. Reply with just the number, or ask an admin to add it in Settings.`
       );
       return;
     }

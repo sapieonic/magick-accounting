@@ -25,6 +25,7 @@
     "vitest.config.ts",
     "vitest.setup.ts",
     "src/**/*.test.ts",
-    "src/**/*.test.tsx"
+    "src/**/*.test.tsx",
+    "scripts/**/*.test.ts"
   ]
 }

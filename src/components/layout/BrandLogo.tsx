@@ -1,7 +1,8 @@
 import { cn } from "@/components/ui/cn";
+import { BRAND_NAME } from "@/lib/brand";
 
 interface BrandLogoProps {
-  /** Hide the MagickVoice wordmark and show only the mark. */
+  /** Hide the wordmark and show only the mark. */
   compact?: boolean;
   size?: "sm" | "md" | "lg";
   className?: string;
@@ -21,13 +22,13 @@ export default function BrandLogo({ compact = false, size = "md", className }: B
     <div className={cn("flex min-w-0 items-center gap-2.5", className)}>
       <img
         src="/logo.png"
-        alt={compact ? "MagickVoice Accounting portal" : ""}
+        alt={compact ? `${BRAND_NAME} Accounting portal` : ""}
         className={cn("shrink-0 object-contain", s.mark)}
       />
       {!compact && (
         <div className="min-w-0 leading-tight">
-          <p className={cn("whitespace-nowrap font-medium text-ink", s.name)}>
-            MagickVoice
+          <p className={cn("break-words font-medium text-ink", s.name)}>
+            {BRAND_NAME}
           </p>
           <p className={cn("whitespace-nowrap text-ink-3", s.tagline)}>
             Accounting portal

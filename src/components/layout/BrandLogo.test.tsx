@@ -1,8 +1,10 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import BrandLogo from "./BrandLogo";
 
 describe("BrandLogo", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("renders the MagickVoice Accounting portal lockup", () => {
     render(<BrandLogo />);
 
@@ -37,5 +39,18 @@ describe("BrandLogo", () => {
     expect(screen.queryByText("MagickVoice")).not.toBeInTheDocument();
     expect(screen.queryByText("Accounting portal")).not.toBeInTheDocument();
     expect(screen.getByAltText("MagickVoice Accounting portal")).toBeInTheDocument();
+  });
+
+  it("shows the deployment's own name", async () => {
+    vi.stubEnv("NEXT_PUBLIC_BRAND_NAME", "Acme Traders");
+    vi.resetModules();
+    const { default: Branded } = await import("./BrandLogo");
+
+    const { unmount } = render(<Branded />);
+    expect(screen.getByText("Acme Traders")).toBeInTheDocument();
+    unmount();
+
+    render(<Branded compact />);
+    expect(screen.getByAltText("Acme Traders Accounting portal")).toBeInTheDocument();
   });
 });

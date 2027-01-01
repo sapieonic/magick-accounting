@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileText, GraduationCap, UserRound } from "lucide-react";
 import { api } from "@/lib/api";
+import { COMPANY_NAME } from "@/lib/brand";
 import { downloadBlob } from "@/lib/download";
 import { format } from "date-fns";
 import { dateKey, monthKey } from "@/lib/month";
@@ -89,7 +90,7 @@ export default function PayslipsPage() {
       notes: "",
     };
   });
-  const [company, setCompany] = useState({ name: process.env.NEXT_PUBLIC_APP_NAME || "", address: "" });
+  const [company, setCompany] = useState({ name: COMPANY_NAME, address: "" });
   const [payee, setPayee] = useState<PayeeState>({ name: "" });
   const [bank, setBank] = useState({ bankName: "", accountNumber: "", ifsc: "" });
   const [earnings, setEarnings] = useState<PayslipRow[]>(() => presetRows("employee", "earnings"));

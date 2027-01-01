@@ -23,12 +23,13 @@ export default defineConfig({
     projects: [
       {
         // Backend: pure functions, lib helpers, API/business logic.
-        // Runs in a Node environment. Test files end in `.test.ts`.
+        // Runs in a Node environment. Test files end in `.test.ts`
+        // (build and migration scripts keep theirs in `scripts/`).
         extends: true,
         test: {
           name: "backend",
           environment: "node",
-          include: ["src/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
         },
       },
       {

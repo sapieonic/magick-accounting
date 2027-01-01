@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-
-const APP_NAME = "Magick Accounting";
+import { APP_NAME } from "@/lib/brand";
 
 export function useTitle(page?: string) {
   useEffect(() => {

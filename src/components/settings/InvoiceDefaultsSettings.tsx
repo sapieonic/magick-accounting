@@ -102,7 +102,7 @@ export default function InvoiceDefaultsSettings({ id, settings }: InvoiceDefault
       <form onSubmit={handleSave} className="flex flex-col gap-5">
         <FieldGrid min={240}>
           <Field label="Seller name">
-            <input {...bind("sellerName", { placeholder: "e.g. Magickvoice LLP" })} />
+            <input {...bind("sellerName", { placeholder: "e.g. Acme Technologies LLP" })} />
           </Field>
           <Field label="GSTIN">
             <input {...bind("sellerGstin", { placeholder: "36ABCDE1234F1Z5", className: cn(inputClass, "num") })} />
